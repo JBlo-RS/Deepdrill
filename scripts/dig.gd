@@ -1708,6 +1708,10 @@ func _draw_hud(ci: CanvasItem) -> void:
 		var pc := Color(pd["c"])
 		var t: String = pd["name"]
 		var tw := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 64.0
+		if px > x and px + tw > W - 16.0:
+			# Out of room: start a new row underneath.
+			px = x
+			y += 48.0
 		_rbox(ci, Rect2(px, y, tw, 40), Color(pc, 0.16), 20, Color(pc, 0.5), 2)
 		var dur := float(pd["dur"]) * float(S["pdur"])
 		var c := Vector2(px + 21, y + 20)
@@ -1717,6 +1721,9 @@ func _draw_hud(ci: CanvasItem) -> void:
 	if od > 0.0:
 		var t := "Overdrive %.0fs" % od
 		var tw := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 30.0
+		if px > x and px + tw > W - 16.0:
+			px = x
+			y += 48.0
 		_rbox(ci, Rect2(px, y, tw, 40), Color(U.AC, 0.16), 20, Color(U.AC, 0.5), 2)
 		ci.draw_string(font, Vector2(px + 15, y + 27), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, U.INK)
 	# Combo.

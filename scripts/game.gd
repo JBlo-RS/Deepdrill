@@ -91,7 +91,17 @@ func load_game() -> void:
 
 ## Old saves: version 1 had the Abyss right below the Heart. Act II now sits between
 ## them, so a player who had reached the Abyss lands in Act II and hears why.
+## Reforging takes away the rack upgrades, so drop modules that no longer have a slot.
+func trim_equip() -> void:
+	_cache.clear()
+	var n := slots()
+	while s["equip"].size() > n:
+		s["equip"].pop_back()
+	_cache.clear()
+
+
 func _migrate() -> void:
+	trim_equip.call_deferred()
 	if int(s.get("v", 1)) < 2:
 		if int(s["biomes"]) >= 9 and seen("ending") and not seen("act2"):
 			s["pending"].append("act2")
@@ -403,6 +413,8 @@ func reforge() -> float:
 		s["res"]["iron"] = res("iron") + 20.0 * pow(6.0, start)
 		s["res"]["crystal"] = res("crystal") + 10.0 * pow(4.0, start - 1)
 	add_res("echo", gain)
+	_cache.clear()
+	trim_equip()
 	s["stats"]["reforges"] = int(s["stats"]["reforges"]) + 1
 	s["stats"]["echoes"] = float(s["stats"]["echoes"]) + gain
 	_cache.clear()

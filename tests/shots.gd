@@ -86,6 +86,10 @@ func _ready() -> void:
 				d.P = d.P.move_toward(best["p"], 12.0)
 			if i == 60 and b >= 8:
 				d.rocks.append(d.make_rock("jackpot", Vector2(270, 600), false))
+			if i == 150 and b == 9:
+				for k in D.POWERS.keys():
+					d.active[k] = 8.0
+				d.od = 5.0
 			if i == 120 and b >= 2:
 				d.progress = d.goal
 			await get_tree().process_frame

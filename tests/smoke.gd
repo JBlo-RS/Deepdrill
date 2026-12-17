@@ -97,6 +97,18 @@ func _test_hub() -> void:
 	h.show_page("vault")
 	await get_tree().process_frame
 	check(h.page == "vault", "vault page opens")
+	var stops := []
+	var walk := func(n: Node, f: Callable) -> void:
+		for c in n.get_children():
+			if c is Control and not (c is Range) and c.mouse_filter == Control.MOUSE_FILTER_STOP:
+				stops.append(c.get_class())
+			f.call(c, f)
+	walk.call(h.pages["vault"], walk)
+	check(stops.is_empty(), "vault cards let drags scroll the page (%s)" % [stops])
+	Game.s["equip"] = ["a", "b", "c", "d", "e"]
+	Game.trim_equip()
+	check(Game.s["equip"].size() <= Game.slots(), "extra modules are unequipped")
+	Game.s["equip"] = []
 	h.show_page("tree")
 	Game.s["biomes"] = keep_b
 	Game.add_res("ore", 1e6)

@@ -188,7 +188,11 @@ func _btn(text: String, cb: Callable, primary: bool = false, enabled: bool = tru
 	b.disabled = not enabled
 	if primary:
 		b.theme_type_variation = "Primary"
-	b.pressed.connect(func(): cb.call())
+	b.button_down.connect(func(): press_scroll = _page_scroll())
+	b.pressed.connect(func():
+		if press_scroll >= 0 and absi(_page_scroll() - press_scroll) > 12:
+			return
+		cb.call())
 	return b
 
 
@@ -282,8 +286,30 @@ func _rebuild(p: String) -> void:
 		"journal": _build_journal(vb)
 		"settings": _build_settings(vb)
 	vb.add_child(_label(" ", 20))
+	_let_scroll(vb)
 	await get_tree().process_frame
 	sc.scroll_vertical = keep
+
+
+## Cards and buttons swallow touches by default, which stops the page from
+## scrolling when a drag starts on them. Let the drag through to the scroller.
+func _let_scroll(n: Node) -> void:
+	for c in n.get_children():
+		if c is Control and not (c is ScrollContainer or c is Range):
+			if c.mouse_filter == Control.MOUSE_FILTER_STOP:
+				c.mouse_filter = Control.MOUSE_FILTER_PASS
+		_let_scroll(c)
+
+
+## Where the page was scrolled when a button went down. A tap only counts
+## as a press if the page didn't move (so scrolling never buys things).
+var press_scroll := -1
+
+
+func _page_scroll() -> int:
+	if scrolls.has(page):
+		return scrolls[page].scroll_vertical
+	return 0
 
 
 # ---- tree ----
