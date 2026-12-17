@@ -97,6 +97,33 @@ func _test_hub() -> void:
 	h.show_page("vault")
 	await get_tree().process_frame
 	check(h.page == "vault", "vault page opens")
+	# Workshop: infinite upgrades with milestone doubling.
+	check(D.WORKSHOP.size() == 96, "96 workshop upgrades")
+	Game.add_res("ore", 1e12)
+	var d0: float = Game.stats()["dmg"]
+	check(Game.buy_ws("w_ore_0") == 1, "buy a workshop level")
+	check(Game.stats()["dmg"] > d0, "workshop raises damage")
+	Game.s["ws"]["w_ore_0"] = 24
+	var p24 := Game.ws_power(Game.ws_item("w_ore_0"))
+	Game.s["ws"]["w_ore_0"] = 25
+	check(Game.ws_power(Game.ws_item("w_ore_0")) > p24 * 1.9, "effect doubles at level 25")
+	check(Game.buy_ws_all("ore") > 5, "max all spends a bench")
+	check(Game.res("ore") < Game.ws_cost(Game.ws_item("w_ore_1")) or Game.res("ore") < Game.ws_cost(Game.ws_item("w_ore_0")), "max all leaves you short")
+	h.show_page("workshop")
+	await get_tree().process_frame
+	check(h.page == "workshop", "workshop page opens")
+	check(Game.record_depth(0, 3) == 2, "beating 3 bosses in a dig earns 2 stars")
+	check(Game.record_depth(0, 2) == 0, "a worse dig earns no stars")
+	check(Game.total_stars() == 2, "stars counted")
+	var keep_bio: int = Game.s["biomes"]
+	Game.s["biomes"] = 9
+	Game.s["best"]["8"] = 1
+	check(not Game.gate_ready(), "layer 10 is sealed without enough stars")
+	for i in 9:
+		Game.s["best"][str(i)] = 15
+	check(Game.gate_ready(), "layer 10 opens with enough stars")
+	Game.s["biomes"] = keep_bio
+	Game.s["best"] = {}
 	var stops := []
 	var walk := func(n: Node, f: Callable) -> void:
 		for c in n.get_children():

@@ -52,7 +52,7 @@ func fresh() -> Dictionary:
 		"v": VERSION, "res": res, "life": res.duplicate(), "cycle": res.duplicate(),
 		"up": {}, "mast": {}, "mods": {}, "equip": [], "reso": {}, "feats": [],
 		"biomes": 1, "bosses": {}, "story": [], "abyss": 0, "sel": 0,
-		"arts": {}, "xp": 0.0, "lvl": 0, "contracts": [], "pending": [],
+		"arts": {}, "xp": 0.0, "lvl": 0, "contracts": [], "pending": [], "ws": {}, "best": {},
 		"stats": {"rocks": 0, "bosses": 0, "runs": 0, "combo": 0, "powers": 0, "cells": 0, "reforges": 0,
 			"longest": 0.0, "best_rate": 0.0, "time": 0.0, "echoes": 0.0, "jackpots": 0, "contracts": 0},
 		"set": {"sfx": true, "music": true, "vib": true, "lift": false, "nums": true, "shake": true},
@@ -207,6 +207,120 @@ func unlocked(biome: int) -> bool:
 
 
 ## The Forge appears once Rustveins (layer 2) is reached: that's when the first module unlocks.
+func workshop_open() -> bool:
+	return forge_open()
+
+
+# ---------------- workshop ----------------
+
+## Stats whose Workshop effect doubles at every milestone. The rest (battery,
+## durations, crit size) grow in a straight line so they can't run away.
+const WS_DOUBLES := ["dmg", "res", "boss", "bounty", "drone_dmg", "seismic", "burn", "xp", "offline_x", "refine"]
+
+
+func ws_lvl(id: String) -> int:
+	return int(s["ws"].get(id, 0))
+
+
+func ws_item(id: String) -> Dictionary:
+	for w in D.WORKSHOP:
+		if w["id"] == id:
+			return w
+	return {}
+
+
+## Levels times the milestone doubling (x2 at 25, x4 at 50, ...), if it applies.
+func ws_power(w: Dictionary) -> float:
+	var l := ws_lvl(w["id"])
+	if l <= 0:
+		return 0.0
+	if w["fx"][0][0] in WS_DOUBLES:
+		return l * pow(2.0, floorf(l / float(D.WS_MILESTONE)))
+	return float(l)
+
+
+func ws_cost(w: Dictionary, l: int = -1) -> float:
+	if l < 0:
+		l = ws_lvl(w["id"])
+	return ceilf(float(w["base"]) * pow(float(w["g"]), l))
+
+
+## Buys one level, or as many as you can afford with max_out. Returns levels bought.
+func buy_ws(id: String, max_out: bool = false) -> int:
+	var w := ws_item(id)
+	if w.is_empty():
+		return 0
+	var r: String = w["res"]
+	var n := 0
+	while n < (2000 if max_out else 1):
+		var c := ws_cost(w)
+		if res(r) < c:
+			break
+		s["res"][r] = res(r) - c
+		s["ws"][id] = ws_lvl(id) + 1
+		n += 1
+	if n > 0:
+		_cache.clear()
+		check_feats()
+		changed.emit()
+	return n
+
+
+## Spends a resource on its Workshop bench, always buying the cheapest next
+## level, until nothing is affordable. Returns levels bought.
+func buy_ws_all(r: String) -> int:
+	var bench := D.WORKSHOP.filter(func(w): return w["res"] == r)
+	var n := 0
+	while n < 20000:
+		var best := {}
+		var bc := INF
+		for w in bench:
+			var c := ws_cost(w)
+			if c < bc:
+				bc = c
+				best = w
+		if best.is_empty() or res(r) < bc:
+			break
+		s["res"][r] = res(r) - bc
+		s["ws"][best["id"]] = ws_lvl(best["id"]) + 1
+		n += 1
+	if n > 0:
+		_cache.clear()
+		check_feats()
+		changed.emit()
+	return n
+
+
+# ---------------- depth records ----------------
+
+func best_depth(b: int) -> int:
+	return int(s["best"].get(str(b), 0))
+
+
+func stars(b: int) -> int:
+	var n := 0
+	for t in D.DEPTH_STARS:
+		if best_depth(b) >= t:
+			n += 1
+	return n
+
+
+func total_stars() -> int:
+	var n := 0
+	for b in D.BIOMES.size():
+		n += stars(b)
+	return n
+
+
+## Records bosses beaten in one dig. Returns how many new stars that earned.
+func record_depth(b: int, bosses: int) -> int:
+	var before := stars(b)
+	if bosses > best_depth(b):
+		s["best"][str(b)] = bosses
+		_cache.clear()
+	return stars(b) - before
+
+
 func forge_open() -> bool:
 	return int(s["biomes"]) >= 2 or int(s["stats"]["reforges"]) > 0
 
@@ -457,6 +571,11 @@ func stats() -> Dictionary:
 		add_fx.call(r["fx"], rlvl(r["id"]))
 	for a in D.ARTIFACTS:
 		add_fx.call(a["fx"], art_stars(a["id"]))
+	for w in D.WORKSHOP:
+		add_fx.call(w["fx"], ws_power(w))
+	var st := total_stars()
+	pct["dmg"] = float(pct.get("dmg", 0.0)) + D.STAR_DMG * st
+	pct["res"] = float(pct.get("res", 0.0)) + D.STAR_RES * st
 	var nf := feats_done()
 	var lv := int(s["lvl"])
 	pct["res"] = float(pct.get("res", 0.0)) + 3.0 * nf + D.LVL_RES * lv
@@ -500,6 +619,13 @@ func feat_value(k: String) -> float:
 		return float(m)
 	if k == "level":
 		return float(s["lvl"])
+	if k == "stars":
+		return float(total_stars())
+	if k == "ws":
+		var n := 0
+		for id in s["ws"].keys():
+			n += int(s["ws"][id])
+		return float(n)
 	return float(s["stats"].get(k, 0.0))
 
 
@@ -552,6 +678,17 @@ func record_run(r: Dictionary) -> void:
 	_cache.clear()
 	save_game()
 	changed.emit()
+
+
+func star_gate(k: int) -> int:
+	return int(D.STAR_GATE.get(k, 0))
+
+
+## The next layer opens once the deepest layer's boss is beaten and you have
+## enough depth stars for it.
+func gate_ready() -> bool:
+	var k := int(s["biomes"])
+	return k < D.BIOMES.size() and best_depth(k - 1) >= 1 and total_stars() >= star_gate(k)
 
 
 func unlock_next_biome(b: int) -> bool:

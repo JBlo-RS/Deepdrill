@@ -12,6 +12,8 @@ The ground under the colony of Haldane's Reach is going cold. You are BIT, an ol
 - **A 94-node upgrade tree** with damage, economy, battery and drone branches, plus 18 modules, 16 masteries and 16 permanent Reactor upgrades.
 - **Abilities**: Seismic Charge, Overdrive and Ion Storm.
 - **10 power-ups**: Overclock, Mega Bit, Gold Rush, Time Warp, Shockwave, Swarm, Nova, Thunderhead, Prismatic and Black Hole.
+- **The Workshop**: 96 upgrades, six for every resource, that never max out. Most double their effect every 25 levels.
+- **Depth stars**: beat 1, 3, 6, 10 and 15 bosses in a single dig on a layer for up to 5 stars each (85 in all). Stars add permanent damage and resources, and Act II layers need stars to open. Every boss you beat in a dig makes the next one tougher, and repeat bosses become Enraged with extra mechanics.
 - **The Vault**: 33 artifacts in four rarities that bosses drop, each upgradable to 5 stars; rotating contracts from Ada; and a Rig Level that rises forever as you break rocks.
 - **Old resources stay useful**: every resource has an infinite Mastery upgrade, the Refinery turns old resources into new ones, modules cost a mix of resources and level up forever, and every resource counts toward prestige.
 - **The Reactor (prestige)**: reforge the rig for Echoes and spend them on permanent upgrades.

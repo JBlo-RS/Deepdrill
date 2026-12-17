@@ -81,6 +81,7 @@ var levels := 0
 var strikes: Array = []
 var storm_t := 0.0
 var thorn_t := 0.0
+var sealed_shown := false
 
 
 func _ready() -> void:
@@ -232,11 +233,16 @@ func _clampp(p: Vector2) -> Vector2:
 
 func hp_scale() -> float:
 	var base := float(B["hp"])
+	return base * loop_hp() * (1.0 + 0.6 * progress / goal)
+
+
+## Health multiplier for this point in the dig. Each boss you beat makes the
+## next round tougher, and the steps get bigger the deeper you push.
+func loop_hp() -> float:
+	var ramp := pow(1.12, loop * loop)
 	if biome == D.ABYSS:
-		base *= pow(2.2, abyss_depth + loop)
-	else:
-		base *= pow(3.0, loop)
-	return base * (1.0 + 0.6 * progress / goal)
+		return pow(2.2, abyss_depth + loop) * ramp
+	return pow(3.0, loop) * ramp
 
 
 func drop_scale() -> float:
@@ -382,11 +388,7 @@ func _spawn() -> void:
 func _spawn_boss() -> void:
 	var kind: String = B["boss"]
 	var bd: Dictionary = D.BOSSES[kind]
-	var hp := float(bd["hp"]) * float(B["hp"])
-	if biome == D.ABYSS:
-		hp *= pow(2.2, abyss_depth + loop)
-	else:
-		hp *= pow(3.0, loop)
+	var hp := float(bd["hp"]) * float(B["hp"]) * loop_hp()
 	var pts := PackedVector2Array()
 	for i in 18:
 		pts.append(Vector2.from_angle(TAU * i / 18.0) * randf_range(0.9, 1.02))
@@ -396,18 +398,26 @@ func _spawn_boss() -> void:
 		"power": "", "pts": pts, "cracks": [], "fl": [], "explode": false, "split": 0, "cell": false, "dead": false, "plate": false,
 		"timer": 0.0, "timer2": 0.0, "shield_a": 0.0, "phase": 0, "tele_at": 0.8, "heat": -1.0, "name": bd["name"],
 		"drift": Vector2.ZERO, "blink": false, "thorn": false, "jackpot": false, "child": "", "var": 0}
+	# Enraged: repeat bosses borrow mechanics from the Abyss as you go deeper.
+	var extra := 0
 	if kind == "abyss":
-		boss["mods"] = D.ABYSS_MODS.duplicate()
-		boss["mods"].shuffle()
-		boss["mods"].resize(2)
+		extra = mini(2 + int((abyss_depth + loop) / 6), 4)
+	elif loop >= 2:
+		extra = mini(1 + int((loop - 2) / 4), 3)
+	var pool: Array = D.ABYSS_MODS.filter(func(m): return not _mech(boss, m))
+	pool.shuffle()
+	boss["mods"] = pool.slice(0, extra)
 	rocks.append(boss)
-	if kind == "colossus" or (kind == "abyss" and "plates" in boss["mods"]):
+	if kind == "colossus" or "plates" in boss["mods"]:
 		_add_plates(4, 0.07)
 	elif kind == "constellation":
 		_add_plates(3, 0.05, "comet", 60.0)
 	elif kind == "firstkindler":
 		_add_plates(4, 0.04, "kindlestone")
-	show_banner(bd["name"], bd["line"], Color(bd["h"]))
+	var line: String = bd["line"]
+	if kind != "abyss" and not boss["mods"].is_empty():
+		line = "Enraged: " + ", ".join(boss["mods"].map(func(m): return MOD_NAMES[m]))
+	show_banner(bd["name"] if loop == 0 else "%s  ·  round %d" % [bd["name"], loop + 1], line, Color(bd["h"]))
 	Sfx.play("boss")
 	Sfx.vibrate(120)
 	shake = 14.0
@@ -690,7 +700,14 @@ func damage(o: Dictionary, d: float, src: String) -> void:
 
 ## Which mechanics a boss uses. Act II bosses each add one; the First Kindler
 ## cycles through them by phase, and Abyss bosses roll two at random.
+const MOD_NAMES := {"plates": "guard plates", "heat": "blast rings", "regen": "healing", "windows": "armour",
+	"reflect": "mirror shine", "pull": "gravity", "revive": "second life", "thorns": "thorns", "strike": "lightning",
+	"minions": "bone minions", "roam": "roaming"}
+
+
 func _mech(o: Dictionary, m: String) -> bool:
+	if m in o.get("mods", []):
+		return true
 	match o.get("kind", ""):
 		"maw", "heart":
 			return m == "heat"
@@ -1005,7 +1022,7 @@ func _boss_update(dt: float) -> void:
 		o["timer2"] += dt
 	if _mech(o, "heat"):
 		_heat(o, dt)
-	if kind == "abyss" and "regen" in mods and o["burn"] <= 0.0:
+	if "regen" in mods and o["burn"] <= 0.0:
 		o["hp"] = minf(o["max"], o["hp"] + o["max"] * 0.02 * dt)
 	if _mech(o, "roam"):
 		var tt: float = o["timer"]
@@ -1088,6 +1105,13 @@ func _boss_killed(o: Dictionary) -> void:
 		if r["t"] == "thorn" and biome != 10 or r["t"] == "bonelet":
 			rocks.erase(r)
 	_xp(30.0 * (1.0 + biome * 0.8) * (1.0 + loop * 0.25))
+	var st: Dictionary = Game.s["stats"]
+	st["enraged"] = maxi(int(st.get("enraged", 0)), o.get("mods", []).size() if o["kind"] != "abyss" else 0)
+	var new_stars := Game.record_depth(biome, bosses_killed)
+	if new_stars > 0:
+		var ns := Game.stars(biome)
+		_text(o["p"] + Vector2(0, -70), "Depth star %d of 5" % ns, U.GOLD, 34)
+		Sfx.play("feat", 1.2)
 	var times := int(Game.s["bosses"].get(o["kind"], 0))
 	Game.s["bosses"][o["kind"]] = times + 1
 	if times == 0 or randf() * 100.0 < 30.0 + float(S["art"]) + (10.0 if biome == D.ABYSS else 0.0):
@@ -1104,18 +1128,23 @@ func _boss_killed(o: Dictionary) -> void:
 		_gain("heart", float(bd["reward"]) * float(S["bounty"]) * (1.0 + loop * 0.5))
 		if key != "ore":
 			_gain("ore", 200.0 * m * float(B["hp"]))
-		if Game.unlock_next_biome(biome):
-			var nxt: Dictionary = D.BIOMES[biome + 1]
+		var top := int(Game.s["biomes"]) - 1
+		if Game.gate_ready() and Game.unlock_next_biome(top):
+			var nxt: Dictionary = D.BIOMES[top + 1]
 			new_layer = nxt["name"]
-			if biome == D.HEART:
+			if top == D.HEART:
 				story_keys.append("ending")
-			elif biome == D.FINAL:
+			elif top == D.FINAL:
 				story_keys.append("finale")
 			else:
-				story_keys.append("b%d" % (biome + 1))
-			if biome == 0:
+				story_keys.append("b%d" % (top + 1))
+			if top == 0:
 				story_keys.append("vault")
 			show_banner("New layer: " + nxt["name"], "Choose it before your next dig.", Color(nxt["accent"]))
+		elif biome == top and top + 1 < D.BIOMES.size() and not sealed_shown:
+			sealed_shown = true
+			var nxt2: Dictionary = D.BIOMES[top + 1]
+			show_banner(nxt2["name"] + " is sealed", "Needs %d depth stars. You have %d." % [Game.star_gate(top + 1), Game.total_stars()], Color(nxt2["accent"]))
 		else:
 			show_banner("Depth %d" % (loop + 1), "The rock gets tougher and richer.", Color(B["accent"]))
 	_text(o["p"], bd["name"] + " defeated", Color(bd["h"]), 30)

@@ -64,7 +64,7 @@ func _ready() -> void:
 	col.add_child(stack)
 
 	_build_tree_page()
-	for p in ["forge", "vault", "reactor", "journal", "settings"]:
+	for p in ["forge", "workshop", "vault", "reactor", "journal", "settings"]:
 		var sc := ScrollContainer.new()
 		sc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -258,7 +258,7 @@ func _refresh_resbar() -> void:
 # ---------------- pages ----------------
 
 func show_page(p: String) -> void:
-	if (p == "reactor" and not Game.reactor_open()) or (p == "forge" and not Game.forge_open()) or (p == "vault" and not Game.vault_open()):
+	if (p == "reactor" and not Game.reactor_open()) or (p == "forge" and not Game.forge_open()) or (p == "vault" and not Game.vault_open()) or (p == "workshop" and not Game.workshop_open()):
 		return
 	if p != "tree":
 		Game.mark_seen("tab_" + p)
@@ -281,6 +281,7 @@ func _rebuild(p: String) -> void:
 		c.queue_free()
 	match p:
 		"forge": _build_forge(vb)
+		"workshop": _build_workshop(vb)
 		"vault": _build_vault(vb)
 		"reactor": _build_reactor(vb)
 		"journal": _build_journal(vb)
@@ -611,6 +612,94 @@ func _build_journal(vb: VBoxContainer) -> void:
 	vb.add_child(grid)
 
 
+# ---- workshop ----
+
+func _ws_effect(w: Dictionary, power: float) -> String:
+	var k: String = w["fx"][0][0]
+	var v := float(w["fx"][0][2]) * power
+	if w["fx"][0][1] == "%":
+		return "+" + U.fmt(v) + "%"
+	match k:
+		"critm":
+			return "+%sx crit damage" % ("%.2f" % v if v < 100.0 else U.fmt(v))
+		"bat", "cellsec", "od_t":
+			return "+" + ("%.1f" % v if v < 100.0 else U.fmt(v)) + "s"
+	return "+" + U.fmt(v) + "%"
+
+
+func _ws_affordable() -> int:
+	var n := 0
+	for w in D.WORKSHOP:
+		if Game.res_seen(w["res"]) and Game.res(w["res"]) >= Game.ws_cost(w):
+			n += 1
+	return n
+
+
+func _build_workshop(vb: VBoxContainer) -> void:
+	_section(vb, "Workshop", "Six upgrades for every resource, and none of them ever max out. Most effects double every %d levels." % D.WS_MILESTONE)
+	var ids: Array = []
+	for r in D.RES:
+		if r["id"] != "echo" and Game.res_seen(r["id"]):
+			ids.append(r["id"])
+	ids.reverse()  # newest resource first: that's where most of your haul is
+	for rid in ids:
+		var head := HBoxContainer.new()
+		head.add_theme_constant_override("separation", 10)
+		head.add_child(_res_icon(rid, 46))
+		var hv := VBoxContainer.new()
+		hv.add_theme_constant_override("separation", -4)
+		hv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var hl := _label(Game.res_info(rid)["name"].to_upper() + " BENCH", 26, Game.res_col(rid))
+		hl.add_theme_font_override("font", U.font("display"))
+		hv.add_child(hl)
+		hv.add_child(_label("You have " + U.fmt(Game.res(rid)), 21, U.MUT))
+		head.add_child(hv)
+		var r_id: String = rid
+		head.add_child(_btn("Max all", func():
+			var got := Game.buy_ws_all(r_id)
+			if got > 0:
+				Sfx.play("buy")
+				Game.toast.emit("Workshop: +%d levels" % got, Game.res_col(r_id))))
+		var sp := Control.new()
+		sp.custom_minimum_size = Vector2(0, 8)
+		vb.add_child(sp)
+		vb.add_child(head)
+		for w in D.WORKSHOP:
+			if w["res"] != rid:
+				continue
+			var id: String = w["id"]
+			var l := Game.ws_lvl(id)
+			var cost := Game.ws_cost(w)
+			var can := Game.res(rid) >= cost
+			var h := _card(vb, Color(Game.res_col(rid), 0.5) if can else U.LINE)
+			h.add_child(_tile(w["i"], Game.res_col(rid) if l > 0 else U.MUT, 72))
+			var v := VBoxContainer.new()
+			v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			v.add_theme_constant_override("separation", 0)
+			v.add_child(_label("%s  ·  level %d" % [w["n"], l], 25, U.INK, true))
+			var dbl: bool = w["fx"][0][0] in Game.WS_DOUBLES
+			var desc: String = w["d"]
+			if dbl:
+				var nxt := (int(l / D.WS_MILESTONE) + 1) * D.WS_MILESTONE
+				desc += " Doubles at level %d." % nxt
+			v.add_child(_label(desc, 20, U.MUT, true))
+			if l > 0:
+				v.add_child(_label("Now: " + _ws_effect(w, Game.ws_power(w)), 21, Game.res_col(rid)))
+			v.add_child(_cost_row({rid: cost}))
+			h.add_child(v)
+			var bv := VBoxContainer.new()
+			var wid: String = id
+			bv.add_child(_btn("Buy", func():
+				if Game.buy_ws(wid) > 0:
+					Sfx.play("buy"), true, can))
+			bv.add_child(_btn("Max", func():
+				var n := Game.buy_ws(wid, true)
+				if n > 0:
+					Sfx.play("buy")
+					Game.toast.emit("%s: +%d levels" % [w["n"], n], Game.res_col(rid)), false, can))
+			h.add_child(bv)
+
+
 # ---- vault ----
 
 ## Small "LV 12" badge with an experience ring, shown first in the resource bar.
@@ -764,7 +853,7 @@ func _build_settings(vb: VBoxContainer) -> void:
 		replay.emit("intro"))
 	wipe.add_theme_color_override("font_color", U.BAD)
 	vb.add_child(wipe)
-	vb.add_child(_label("Deepdrill 1.2  ·  Made with Godot Engine", 20, U.MUT))
+	vb.add_child(_label("Deepdrill 1.3  ·  Made with Godot Engine", 20, U.MUT))
 
 
 # ---------------- descend + nav ----------------
@@ -849,13 +938,21 @@ func _draw_biome_card(ci: Control) -> void:
 		sub = "Deepest depth: %d" % int(Game.s["abyss"])
 	elif b >= D.ACT2:
 		sub = "Act II  ·  layer %d  ·  %d unlocked" % [b + 1, int(Game.s["biomes"])]
+	var nk := int(Game.s["biomes"])
+	if b == nk - 1 and nk < D.BIOMES.size() and Game.star_gate(nk) > Game.total_stars():
+		sub = "Next layer needs %d stars (you have %d)" % [Game.star_gate(nk), Game.total_stars()]
 	ci.draw_string(fb, Vector2(114, 86), sub, HORIZONTAL_ALIGNMENT_LEFT, ci.size.x - 124, 21, U.MUT)
 	# Page dots: which layers are open.
 	var n := int(Game.s["biomes"])
 	var dx := 114.0
-	var step := minf(16.0, (ci.size.x - dx - 16.0) / maxf(1.0, n))
+	var sx := ci.size.x - 112.0
+	var step := minf(16.0, (sx - dx - 10.0) / maxf(1.0, n))
 	for i in (n if n > 1 else 0):
 		ci.draw_circle(Vector2(dx + i * step, 104), 4.0 if i == b else 3.0, acc if i == b else Color(1, 1, 1, 0.22))
+	# Depth stars for this layer (bosses beaten in one dig).
+	var stn := Game.stars(b)
+	for i in 5:
+		U.draw_icon(ci, "star", Vector2(sx + 10 + i * 19, 103), 17, U.GOLD if i < stn else Color(1, 1, 1, 0.16))
 
 
 func _build_nav() -> Control:
@@ -867,10 +964,10 @@ func _build_nav() -> Control:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 4)
 	bar.add_child(h)
-	var items := [["tree", "Upgrades", "network"], ["forge", "Forge", "anvil"], ["vault", "Vault", "gem"], ["reactor", "Reactor", "atom"], ["journal", "Journal", "book-open"], ["settings", "Settings", "settings"]]
+	var items := [["tree", "Upgrades", "network"], ["forge", "Forge", "anvil"], ["workshop", "Workshop", "hammer"], ["vault", "Vault", "gem"], ["reactor", "Reactor", "atom"], ["journal", "Journal", "book-open"], ["settings", "Settings", "settings"]]
 	for it in items:
 		var id: String = it[0]
-		if (id == "forge" and not Game.forge_open()) or (id == "reactor" and not Game.reactor_open()) or (id == "vault" and not Game.vault_open()):
+		if (id == "forge" and not Game.forge_open()) or (id == "reactor" and not Game.reactor_open()) or (id == "vault" and not Game.vault_open()) or (id == "workshop" and not Game.workshop_open()):
 			continue
 		var lab: String = it[1]
 		var g: String = it[2]
@@ -884,12 +981,14 @@ func _build_nav() -> Control:
 				ci.draw_style_box(U.box(Color(U.AC, 0.13), Color(U.AC, 0.35), 26, 2, 0), Rect2(Vector2(2, 2), ci.size - Vector2(4, 4)))
 			var col := U.AC if on else (U.DIM if locked else U.MUT)
 			U.draw_icon(ci, "lock" if locked else g, Vector2(ci.size.x / 2.0, 32), 32, col)
-			U.text_c(ci, U.font("semi"), lab, Vector2(ci.size.x / 2.0, 66), 18, col)
+			U.text_c(ci, U.font("semi"), lab, Vector2(ci.size.x / 2.0, 66), 18 if ci.size.x > 96.0 else 15, col)
 			if id == "reactor" and Game.echo_gain() >= 1.0:
 				ci.draw_circle(Vector2(ci.size.x / 2.0 + 20, 14), 6, Game.res_col("echo"))
 			elif id == "vault" and Game.contracts_ready() > 0:
 				ci.draw_circle(Vector2(ci.size.x / 2.0 + 20, 14), 7, U.GOLD)
-			elif (id == "forge" or id == "reactor" or id == "vault") and not Game.seen("tab_" + id):
+			elif id == "workshop" and _ws_affordable() > 0 and Game.seen("tab_workshop"):
+				ci.draw_circle(Vector2(ci.size.x / 2.0 + 20, 14), 6, U.AC)
+			elif (id == "forge" or id == "reactor" or id == "vault" or id == "workshop") and not Game.seen("tab_" + id):
 				ci.draw_circle(Vector2(ci.size.x / 2.0 + 20, 14), 6, U.AC)
 		c.on_tap = func():
 			Sfx.play("ui")

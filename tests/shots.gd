@@ -70,6 +70,14 @@ func _ready() -> void:
 	main.hub.show_page("vault")
 	await wait(10)
 	await snap("06b_vault")
+	for w in D.WORKSHOP:
+		if w["res"] in ["ember", "crystal"]:
+			Game.s["ws"][w["id"]] = randi_range(0, 60)
+	Game.s["best"] = {"0": 6, "1": 3, "2": 1, "3": 10}
+	Game._cache.clear()
+	main.hub.show_page("workshop")
+	await wait(10)
+	await snap("06c_workshop")
 	Game.s["biomes"] = D.BIOMES.size()
 	for b in [0, 2, 3, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]:
 		main._start_dig(b)
