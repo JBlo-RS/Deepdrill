@@ -1,0 +1,145 @@
+extends Node
+## Automated smoke test. Run with:
+##   godot --headless --path . res://tests/smoke.tscn
+## Plays through every menu and every layer, then quits with exit code 0 on success.
+
+const D = preload("res://scripts/data.gd")
+const Hub = preload("res://scripts/hub.gd")
+const Dig = preload("res://scripts/dig.gd")
+
+var fails := 0
+
+
+func check(cond: bool, msg: String) -> void:
+	if not cond:
+		fails += 1
+		push_error("FAIL: " + msg)
+	else:
+		print("ok   " + msg)
+
+
+func _ready() -> void:
+	await get_tree().process_frame
+	Game.s = Game.fresh()
+	Game._cache.clear()
+	_test_data()
+	await _test_hub()
+	await _test_digs()
+	_test_economy()
+	print("SMOKE DONE, failures: %d" % fails)
+	get_tree().quit(1 if fails > 0 else 0)
+
+
+func _test_data() -> void:
+	var ids := {}
+	var spots := {}
+	for n in D.TREE:
+		check(not ids.has(n["id"]), "unique node id " + n["id"])
+		ids[n["id"]] = true
+		var key := "%d,%d" % [n["x"], n["y"]]
+		check(not spots.has(key), "free grid spot for %s (%s)" % [n["id"], key])
+		spots[key] = n["id"]
+	for n in D.TREE:
+		check(n["p"] == "" or ids.has(n["p"]), "parent exists for " + n["id"])
+		for k in n["c"].keys():
+			check(Game.res_info(k)["id"] == k, "cost resource %s on %s" % [k, n["id"]])
+	for b in D.BIOMES:
+		for r in b["rocks"]:
+			check(D.ROCKS.has(r[0]), "rock type %s exists" % r[0])
+		check(D.BOSSES.has(b["boss"]), "boss %s exists" % b["boss"])
+
+
+func _test_hub() -> void:
+	var h := Hub.new()
+	add_child(h)
+	await get_tree().process_frame
+	for p in ["forge", "journal", "settings", "tree"]:
+		h.show_page(p)
+		await get_tree().process_frame
+	Game.add_res("ore", 1e6)
+	check(Game.buy_node("core"), "buy first node")
+	h.tree.sel = "rad"
+	h._refresh_info()
+	await get_tree().process_frame
+	h.queue_free()
+	await get_tree().process_frame
+
+
+func _play(b: int, frames: int, kill_boss: bool) -> Dictionary:
+	var d := Dig.new()
+	add_child(d)
+	await get_tree().process_frame
+	d.start(b)
+	var result := {}
+	d.finished.connect(func(r): result = r)
+	for i in frames:
+		# Steer the drill toward the nearest rock, like a player would.
+		var best = null
+		var bd := 1e9
+		for o in d.rocks:
+			var dd: float = o["p"].distance_to(d.P)
+			if dd < bd:
+				bd = dd
+				best = o
+		if best != null:
+			d.P = d.P.move_toward(best["p"], 30.0)
+		if i == 30 and kill_boss:
+			d.progress = d.goal
+		if i == 60 and not d.boss.is_empty() and kill_boss:
+			for r in d.rocks.duplicate():
+				if r["plate"]:
+					d.damage(r, 1e300, "zap")
+			d.damage(d.boss, 1e300, "ability")
+		if i % 40 == 0:
+			for k in ["seismic", "overdrive", "ion"]:
+				d.cds[k] = 0.0
+				d._use_ability(k)
+		d._process(1.0 / 30.0)
+		if d.over:
+			break
+	if not d.over:
+		d._end_early()
+	check(d.over, "dig in %s ended" % D.BIOMES[b]["name"])
+	var out := {"broke": d.broke, "bosses": d.bosses_killed, "loot": d.loot}
+	d.queue_free()
+	await get_tree().process_frame
+	return out
+
+
+func _test_digs() -> void:
+	var r := await _play(0, 900, false)
+	check(r["broke"] > 0, "rocks broke in first dig (%d)" % r["broke"])
+	# Max out everything so every mechanic is active, then visit each layer.
+	for res in D.RES:
+		Game.add_res(res["id"], 1e30)
+	for i in 3:
+		for n in D.TREE:
+			Game.s["biomes"] = 9
+			while Game.buy_node(n["id"]):
+				pass
+	for m in D.MODULES:
+		Game.buy_module(m["id"])
+	for b in D.BIOMES.size():
+		var res := await _play(b, 240, true)
+		check(res["bosses"] >= 1, "boss defeated in %s" % D.BIOMES[b]["name"])
+	check(int(Game.s["abyss"]) >= 1, "abyss depth recorded")
+
+
+func _test_economy() -> void:
+	var before := Game.res("echo")
+	var gain := Game.echo_gain()
+	check(gain >= 1.0, "echo gain available (%s)" % gain)
+	Game.reforge()
+	check(Game.res("echo") >= before + gain, "reforge grants echoes")
+	check(Game.lvl("core") == 0, "reforge resets tree")
+	check(Game.buy_reso("r_dmg"), "buy resonance")
+	Game.add_res("ore", 1e9)
+	check(Game.buy_mastery("m_ore"), "buy mastery")
+	Game.s["up"]["refinery"] = 1
+	Game._cache.clear()
+	Game.add_res("ore", 1e6)
+	check(Game.refine(D.RECIPES[0], 1.0) > 0.0, "refinery converts ore to iron")
+	Game.save_game()
+	Game.load_game()
+	check(Game.rlvl("r_dmg") == 1, "save and load keeps resonance")
+	Game.wipe()

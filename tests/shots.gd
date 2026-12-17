@@ -1,0 +1,86 @@
+extends Node
+## Renders screenshots of key screens into build/shots/ for review.
+##   godot --path . res://tests/shots.tscn --resolution 540x960
+
+const D = preload("res://scripts/data.gd")
+const Main = preload("res://scripts/main.gd")
+
+var main: Control
+
+
+func snap(name: String) -> void:
+	await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://build/shots"))
+	img.save_png("res://build/shots/%s.png" % name)
+	print("shot ", name)
+
+
+func wait(n: int) -> void:
+	for i in n:
+		await get_tree().process_frame
+
+
+func _ready() -> void:
+	Game.s = Game.fresh()
+	Game._cache.clear()
+	main = Main.new()
+	get_tree().root.add_child.call_deferred(main)
+	await wait(20)
+	await snap("01_title")
+	main._show_hub()
+	await wait(30)
+	await snap("02_intro")
+	while main.dialogue != null and is_instance_valid(main.dialogue):
+		main.dialogue.lines = []
+		main.dialogue.queue_free()
+		main.dialogue = null
+		main.story_queue.clear()
+	await wait(10)
+	await snap("03_hub_tree")
+	# A mid-game save: some layers open, resources, upgrades.
+	Game.s["biomes"] = 4
+	for r in ["ore", "iron", "crystal", "ember"]:
+		Game.add_res(r, 5e4)
+	for n in ["core", "rad", "tung", "spin", "crit", "seismic", "val", "prospect", "refinery", "bat", "cells", "spawn", "supply", "drone", "arc", "charge"]:
+		for i in 3:
+			Game.buy_node(n)
+	Game.buy_module("serrated")
+	Game.s["sel"] = 2
+	main._show_hub()
+	await wait(20)
+	main.hub.tree.sel = "lattice"
+	main.hub._refresh_info()
+	await wait(10)
+	await snap("04_hub_mid")
+	main.hub.show_page("forge")
+	await wait(10)
+	await snap("05_forge")
+	main.hub.show_page("journal")
+	await wait(10)
+	await snap("06_journal")
+	for b in [0, 2, 3, 7]:
+		main._start_dig(b)
+		var d = main.dig
+		for i in 200:
+			var best = null
+			var bd := 1e9
+			for o in d.rocks:
+				var dd: float = o["p"].distance_to(d.P)
+				if dd < bd:
+					bd = dd
+					best = o
+			if best != null:
+				d.P = d.P.move_toward(best["p"], 12.0)
+			if i == 120 and b >= 2:
+				d.progress = d.goal
+			await get_tree().process_frame
+		await snap("07_dig_%d" % b)
+	d_end()
+	await wait(60)
+	await snap("08_results")
+	get_tree().quit()
+
+
+func d_end() -> void:
+	main.dig._end_early()

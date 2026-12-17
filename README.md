@@ -1,0 +1,53 @@
+# Deepdrill
+
+An incremental mining game for Android, made with Godot 4.8.
+
+The ground under the colony of Haldane's Reach is going cold. You are BIT, an old mining drill, and you have to reach the planet's heart to wake it up. Steer the drill over rocks to break them before your battery runs out. Spend what you mine on upgrades, then dig deeper.
+
+## What's in the game
+
+- **9 cave layers**, each with its own rocks, resource and boss: The Crust, Rustveins, Crystal Grotto, Magma Vents, Frozen Aquifer, Fungal Hollows, Sunken Ruins, The Heart and the endless Abyss.
+- **Rock mechanics**: armoured ice that only critical hits crack, exploding magma, puffballs that burst into sporelings, statues that heal, battery cells and power-up capsules.
+- **9 bosses**, each with its own fight: plates to break, teleporting, blast rings to dodge, healing, spore shields, a rotating shield and a three-phase final boss.
+- **A 61-node upgrade tree** with damage, economy, battery and drone branches, plus 10 modules, 8 masteries and 12 permanent Reactor upgrades.
+- **Abilities**: Seismic Charge, Overdrive and Ion Storm.
+- **Power-ups**: Overclock, Mega Bit, Gold Rush, Time Warp, Shockwave, Swarm and Nova.
+- **Old resources stay useful**: every resource has an infinite Mastery upgrade, the Refinery turns old resources into new ones, modules cost a mix of resources and level up forever, and every resource counts toward prestige.
+- **The Reactor (prestige)**: reforge the rig for Echoes and spend them on permanent upgrades.
+- **Battery balance**: drain speeds up the longer a dig lasts, cells give less each time and are capped per dig, and you can end a dig early from the pause menu.
+- **Story**: 12 chapters told by Foreman Ada and BIT, replayable from the Journal.
+- **32 feats**, an Auto-Miner for offline earnings, procedural sound and music.
+
+## Project layout
+
+| Path | What it is |
+|---|---|
+| `scripts/data.gd` | All content: resources, layers, rocks, bosses, upgrades, modules, story, feats |
+| `scripts/game.gd` | Save data, economy, stats and prestige (autoload `Game`) |
+| `scripts/dig.gd` | The dig itself: rocks, drill, bosses, effects, HUD |
+| `scripts/hub.gd` | The base screen: tree, forge, reactor, journal, settings |
+| `scripts/tree_view.gd` | The pannable upgrade tree |
+| `scripts/sfx.gd` | Procedural sound effects and music (autoload `Sfx`) |
+| `tests/smoke.tscn` | Automated test that plays every layer and menu |
+| `tests/shots.tscn` | Renders screenshots of key screens into `build/shots/` |
+
+## Building
+
+Every push to `main` builds a debug APK with GitHub Actions. Download it from the run's **Artifacts** section on the Actions tab.
+
+The workflow makes a new signing key on each run unless you add one. Android refuses to update an app signed with a different key, so to install new builds over old ones without losing your save, add a repository secret named `DEBUG_KEYSTORE_BASE64` that holds a base64-encoded keystore (store and key password `android`, alias `androiddebugkey`).
+
+To build locally, open the project in Godot 4.8, install the Android export templates, set the Android SDK and Java paths in Editor Settings, and use **Project > Export**.
+
+To run the tests:
+
+```
+godot --headless --path . res://tests/smoke.tscn
+```
+
+## Before publishing on Google Play
+
+- Google Play needs an Android App Bundle (`.aab`), not an APK. Enable **Use Gradle Build** in the Android export preset and set the export format to AAB.
+- Create a release keystore and keep it safe. You can never change it after the first upload.
+- The package name is `com.jblo.deepdrill`. Change it in `export_presets.cfg` before your first upload if you want a different one.
+- You'll also need a store listing: screenshots, a feature graphic, a description and a privacy policy. The game collects no data.
