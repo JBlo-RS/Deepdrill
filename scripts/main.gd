@@ -138,6 +138,11 @@ func _show_hub() -> void:
 		_queue_story(["intro"])
 	elif not Game.offline_report.is_empty():
 		_offline_popup()
+	if not Game.s["pending"].is_empty():
+		var pend: Array = Game.s["pending"].duplicate()
+		Game.s["pending"].clear()
+		Game.save_game()
+		_queue_story(pend)
 
 
 func _start_dig(b: int) -> void:

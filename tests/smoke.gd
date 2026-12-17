@@ -47,6 +47,15 @@ func _test_data() -> void:
 		for r in b["rocks"]:
 			check(D.ROCKS.has(r[0]), "rock type %s exists" % r[0])
 		check(D.BOSSES.has(b["boss"]), "boss %s exists" % b["boss"])
+	for k in D.ROCKS.keys():
+		check(ResourceLoader.exists("res://art/rocks/%s_0.png" % (k if k != "plate" else "plate")) or k == "sporeling", "art for rock %s" % k)
+	for k in D.BOSSES.keys():
+		check(ResourceLoader.exists("res://art/bosses/%s.png" % k), "art for boss %s" % k)
+	for r in D.RES:
+		check(ResourceLoader.exists("res://art/ui/res_%s.png" % r["id"]), "icon for %s" % r["id"])
+	for a in D.ARTIFACTS:
+		check(D.RARITY.has(a["r"]), "rarity for " + a["id"])
+	check(D.BIOMES.size() == D.ABYSS + 1, "abyss is the last layer")
 
 
 func _test_hub() -> void:
@@ -72,6 +81,22 @@ func _test_hub() -> void:
 	h.show_page("forge")
 	await get_tree().process_frame
 	check(h.page == "forge", "forge page opens once unlocked")
+	check(h.nav.has("vault"), "vault tab shows once Rustveins is reached")
+	Game.ensure_contracts()
+	check(Game.s["contracts"].size() == 3, "three contracts posted")
+	for i in 6:
+		Game.roll_artifact()
+	check(Game.s["arts"].size() >= 1, "artifacts roll")
+	Game.s["contracts"][0]["prog"] = Game.s["contracts"][0]["target"]
+	check(not Game.claim_contract(0).is_empty(), "claim a finished contract")
+	check(Game.reroll_contract(0), "swap a contract")
+	check(not Game.reroll_contract(1), "only one swap per dig")
+	var lv: int = Game.s["lvl"]
+	Game.add_xp(Game.xp_need() * 3.0)
+	check(int(Game.s["lvl"]) > lv, "rig levels up")
+	h.show_page("vault")
+	await get_tree().process_frame
+	check(h.page == "vault", "vault page opens")
 	h.show_page("tree")
 	Game.s["biomes"] = keep_b
 	Game.add_res("ore", 1e6)
@@ -103,7 +128,8 @@ func _play(b: int, frames: int, kill_boss: bool) -> Dictionary:
 			d.P = d.P.move_toward(best["p"], 30.0)
 		if i == 30 and kill_boss:
 			d.progress = d.goal
-		if i == 60 and not d.boss.is_empty() and kill_boss:
+		# Keep hitting: armoured bosses only open now and then, and some revive once.
+		if i >= 60 and i % 15 == 0 and not d.boss.is_empty() and kill_boss:
 			for r in d.rocks.duplicate():
 				if r["plate"]:
 					d.damage(r, 1e300, "zap")
@@ -132,7 +158,7 @@ func _test_digs() -> void:
 		Game.add_res(res["id"], 1e30)
 	for i in 3:
 		for n in D.TREE:
-			Game.s["biomes"] = 9
+			Game.s["biomes"] = D.BIOMES.size()
 			while Game.buy_node(n["id"]):
 				pass
 	for m in D.MODULES:

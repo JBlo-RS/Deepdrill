@@ -12,8 +12,22 @@ const RES := [
 	{"id": "spore", "name": "Spore", "col": "b8e05a", "w": 400000.0},
 	{"id": "relic", "name": "Relic", "col": "f2d9a0", "w": 4000000.0},
 	{"id": "heart", "name": "Heartshard", "col": "ff4d6d", "w": 2000000.0},
+	{"id": "stardust", "name": "Stardust", "col": "b8c4ff", "w": 4.0e7},
+	{"id": "brass", "name": "Brass", "col": "e0b040", "w": 4.0e8},
+	{"id": "bloom", "name": "Voidbloom", "col": "ff6ad5", "w": 4.0e9},
+	{"id": "volt", "name": "Volt", "col": "4aa8ff", "w": 4.0e10},
+	{"id": "fossil", "name": "Fossil", "col": "e8dcc4", "w": 4.0e11},
+	{"id": "prism", "name": "Prismite", "col": "aaffd6", "w": 4.0e12},
+	{"id": "grav", "name": "Graviton", "col": "8a6cff", "w": 4.0e13},
+	{"id": "aether", "name": "Aether", "col": "fff6c8", "w": 4.0e14},
 	{"id": "echo", "name": "Echo", "col": "6ff7e8", "w": 0.0},
 ]
+
+## Layer indexes: Act I is 0-7 (the Heart is 7), Act II is 8-15, the Abyss is last.
+const HEART := 7
+const ACT2 := 8
+const FINAL := 15
+const ABYSS := 16
 
 # bg: [top, deep, band, speck]; rocks: [type, weight]
 const BIOMES := [
@@ -33,8 +47,25 @@ const BIOMES := [
 		"rocks": [["masonry", 45], ["relic", 35], ["statue", 20]], "hp": 320000.0, "goal": 170.0, "boss": "sentinel"},
 	{"name": "The Heart", "res": "heart", "sub": "The planet's core. It beats.", "bg": ["3a0f1c", "17040a", "5a1830", "c23b5c"], "accent": "ff4d6d",
 		"rocks": [["heartstone", 55], ["vein", 45]], "hp": 3000000.0, "goal": 190.0, "boss": "heart"},
+	# ---- Act II: below the Heart ----
+	{"name": "Starfall Caverns", "res": "stardust", "sub": "Fallen starlight, frozen in the rock.", "bg": ["1c1f3d", "0a0b1c", "2b2f5c", "b8c4ff"], "accent": "b8c4ff",
+		"rocks": [["starrock", 50], ["nebula", 35], ["comet", 15]], "hp": 2.8e7, "goal": 200.0, "boss": "constellation"},
+	{"name": "Clockwork Depths", "res": "brass", "sub": "Kindler machines, still turning.", "bg": ["33281a", "150f08", "4a3a22", "e0b040"], "accent": "e0b040",
+		"rocks": [["cog", 45], ["piston", 35], ["spring", 20]], "hp": 2.6e8, "goal": 210.0, "boss": "titan"},
+	{"name": "Void Garden", "res": "bloom", "sub": "Flowers that grow on nothing. Mind the thorns.", "bg": ["2a1230", "10051a", "3f1a48", "ff6ad5"], "accent": "ff6ad5",
+		"rocks": [["voidpod", 40], ["blossom", 35], ["thorn", 25]], "hp": 2.4e9, "goal": 220.0, "boss": "thornmother"},
+	{"name": "Storm Sea", "res": "volt", "sub": "An ocean of lightning under the world.", "bg": ["0f2238", "050c18", "173556", "4aa8ff"], "accent": "4aa8ff",
+		"rocks": [["stormglass", 45], ["coral", 35], ["eel", 20]], "hp": 2.2e10, "goal": 230.0, "boss": "leviathan"},
+	{"name": "Bone Halls", "res": "fossil", "sub": "Something enormous died here. Twice.", "bg": ["2e2a22", "13110c", "433d30", "e8dcc4"], "accent": "e8dcc4",
+		"rocks": [["fossil", 45], ["skull", 35], ["amber", 20]], "hp": 2.0e11, "goal": 240.0, "boss": "ossuary"},
+	{"name": "Prism Spire", "res": "prism", "sub": "Light bends wrong in here.", "bg": ["16302a", "07140f", "1f4a3d", "aaffd6"], "accent": "aaffd6",
+		"rocks": [["prismshard", 50], ["mirror", 30], ["lens", 20]], "hp": 1.8e12, "goal": 250.0, "boss": "archon"},
+	{"name": "Gravity Well", "res": "grav", "sub": "Down stops meaning down.", "bg": ["1a1438", "07051a", "2a2056", "8a6cff"], "accent": "8a6cff",
+		"rocks": [["darkstone", 40], ["gravorb", 40], ["pulsar", 20]], "hp": 1.6e13, "goal": 260.0, "boss": "singularity"},
+	{"name": "The First Forge", "res": "aether", "sub": "Where the Kindlers lit the Heart.", "bg": ["3a2a12", "170f05", "5a4320", "fff6c8"], "accent": "fff6c8",
+		"rocks": [["kindlestone", 40], ["slag", 35], ["aethercore", 25]], "hp": 1.5e14, "goal": 280.0, "boss": "firstkindler"},
 	{"name": "The Abyss", "res": "echo", "sub": "Endless. It only gets deeper.", "bg": ["15152a", "05050c", "22223f", "5d5da8"], "accent": "6ff7e8",
-		"rocks": [["basalt", 10], ["glacite", 15], ["puffball", 15], ["statue", 15], ["heartstone", 25], ["vein", 20]], "hp": 30000000.0, "goal": 150.0, "boss": "abyss"},
+		"rocks": [["heartstone", 10], ["nebula", 10], ["thorn", 10], ["eel", 10], ["skull", 15], ["mirror", 10], ["pulsar", 15], ["aethercore", 20]], "hp": 1.5e15, "goal": 160.0, "boss": "abyss"},
 ]
 
 # shape: rock, hex, shard, orb, block, mush, cell, capsule
@@ -61,6 +92,35 @@ const ROCKS := {
 	"statue": {"hp": 12.0, "drop": {"relic": 3.0, "spore": 6.0}, "c": "57574a", "h": "a3a38a", "r": [22, 26], "shape": "block", "regen": 0.12},
 	"heartstone": {"hp": 5.0, "drop": {"heart": 0.15, "relic": 4.0}, "c": "7a1530", "h": "ff6b8a", "f": "ffc2d0", "r": [15, 20], "shape": "orb"},
 	"vein": {"hp": 3.0, "drop": {"spore": 30.0, "frost": 60.0}, "c": "5a1a2a", "h": "c2405e", "r": [14, 19], "shape": "rock"},
+	# Act II. "drift" rocks wander, "blink" rocks jump away when first hit, "thorn" rocks drain the battery while you grind them.
+	"starrock": {"hp": 4.0, "drop": {"stardust": 1.0, "relic": 25.0}, "c": "3a3f6a", "h": "b8c4ff", "f": "ffffff", "r": [14, 19], "shape": "rock"},
+	"nebula": {"hp": 6.0, "drop": {"stardust": 3.0, "spore": 300.0}, "c": "5a4a9a", "h": "e0c8ff", "r": [18, 22], "shape": "orb"},
+	"comet": {"hp": 3.0, "drop": {"stardust": 6.0}, "c": "8fa8ff", "h": "ffffff", "r": [12, 15], "shape": "orb", "drift": 1},
+	"cog": {"hp": 6.0, "drop": {"brass": 1.0, "heart": 0.05}, "c": "8a6a2a", "h": "f0c860", "r": [16, 21], "shape": "hex", "armor": 0.5},
+	"piston": {"hp": 5.0, "drop": {"brass": 2.0, "stardust": 12.0}, "c": "6a5a40", "h": "d8b870", "r": [15, 19], "shape": "block"},
+	"spring": {"hp": 3.0, "drop": {"brass": 4.0}, "c": "b08a3a", "h": "ffe08a", "r": [12, 15], "shape": "orb", "drift": 1},
+	"voidpod": {"hp": 5.0, "drop": {"bloom": 1.0, "brass": 15.0}, "c": "4a1a5a", "h": "ff6ad5", "r": [15, 19], "shape": "orb", "blink": 1},
+	"blossom": {"hp": 7.0, "drop": {"bloom": 0.6}, "c": "8a2a7a", "h": "ffa8ee", "r": [20, 24], "shape": "mush", "split": 3, "child": "petal"},
+	"petal": {"hp": 1.5, "drop": {"bloom": 0.5}, "c": "ff8ae0", "h": "ffd0f6", "r": [8, 10], "shape": "orb"},
+	"thorn": {"hp": 4.0, "drop": {"bloom": 2.5}, "c": "3a1a3a", "h": "c060c0", "r": [14, 18], "shape": "shard", "thorn": 1},
+	"stormglass": {"hp": 5.0, "drop": {"volt": 1.0, "bloom": 15.0}, "c": "1f4a7a", "h": "9fd6ff", "r": [14, 18], "shape": "shard"},
+	"coral": {"hp": 6.0, "drop": {"volt": 2.0, "frost": 50000.0}, "c": "2a5a8a", "h": "7fe0ff", "r": [16, 20], "shape": "rock"},
+	"eel": {"hp": 3.0, "drop": {"volt": 5.0}, "c": "2a6aa8", "h": "c8f0ff", "r": [12, 15], "shape": "orb", "drift": 2},
+	"fossil": {"hp": 5.0, "drop": {"fossil": 1.0, "volt": 15.0}, "c": "8a7f68", "h": "e8dcc4", "r": [15, 20], "shape": "rock"},
+	"skull": {"hp": 10.0, "drop": {"fossil": 3.0}, "c": "c8c0aa", "h": "fff8e6", "r": [18, 22], "shape": "block", "regen": 0.12},
+	"amber": {"hp": 18.0, "drop": {"fossil": 9.0, "heart": 0.2}, "c": "a8661a", "h": "ffc060", "r": [22, 26], "shape": "orb"},
+	"bonelet": {"hp": 1.5, "drop": {"fossil": 0.3}, "c": "e8dcc4", "h": "ffffff", "r": [8, 10], "shape": "orb"},
+	"prismshard": {"hp": 4.0, "drop": {"prism": 1.0, "fossil": 15.0}, "c": "4a9a80", "h": "aaffd6", "r": [14, 18], "shape": "shard"},
+	"mirror": {"hp": 8.0, "drop": {"prism": 2.5}, "c": "6aa89a", "h": "e8fff6", "r": [17, 21], "shape": "hex", "armor": 0.8},
+	"lens": {"hp": 6.0, "drop": {"prism": 3.0, "stardust": 400.0}, "c": "8ae0c8", "h": "ffffff", "r": [16, 19], "shape": "orb"},
+	"darkstone": {"hp": 6.0, "drop": {"grav": 1.0, "prism": 15.0}, "c": "241c4a", "h": "8a6cff", "r": [15, 20], "shape": "rock"},
+	"gravorb": {"hp": 4.0, "drop": {"grav": 2.0}, "c": "3a2a8a", "h": "b0a0ff", "r": [14, 17], "shape": "orb", "drift": 1},
+	"pulsar": {"hp": 12.0, "drop": {"grav": 5.0, "volt": 200.0}, "c": "5a3ad0", "h": "e0d8ff", "r": [20, 24], "shape": "orb", "explode": 1},
+	"kindlestone": {"hp": 6.0, "drop": {"aether": 1.0, "grav": 15.0}, "c": "6a4a1a", "h": "ffd27a", "f": "fff6c8", "r": [15, 20], "shape": "block"},
+	"slag": {"hp": 5.0, "drop": {"aether": 0.4, "brass": 5000.0}, "c": "3a2a1a", "h": "8a6a4a", "r": [15, 19], "shape": "rock"},
+	"aethercore": {"hp": 14.0, "drop": {"aether": 5.0}, "c": "c8a85a", "h": "fff6c8", "r": [20, 24], "shape": "orb"},
+	# Jackpot: rare golden rock. Bursts into a huge payout of the layer's resources.
+	"jackpot": {"hp": 6.0, "drop": {}, "c": "a87a10", "h": "ffe27a", "f": "ffffff", "r": [20, 22], "shape": "orb", "jackpot": 1},
 	"cell": {"hp": 2.0, "drop": {}, "c": "6fbf3f", "h": "c4f598", "r": [12, 13], "shape": "cell", "cell": 1},
 	"capsule": {"hp": 1.0, "drop": {}, "c": "46e0cf", "h": "d2fffa", "r": [13, 13], "shape": "capsule", "power": 1},
 }
@@ -74,8 +134,19 @@ const BOSSES := {
 	"queen": {"name": "Mycel Queen", "hp": 900.0, "r": 70, "c": "4f6a2a", "h": "e2f0a0", "line": "Her spores shield her. Clear them out.", "reward": 6.0},
 	"sentinel": {"name": "The Sentinel", "hp": 1200.0, "r": 78, "c": "57574a", "h": "f2d9a0", "line": "A shield turns with it. Strike the open side.", "reward": 8.0},
 	"heart": {"name": "The Heart", "hp": 1800.0, "r": 92, "c": "a0183a", "h": "ff8aa6", "line": "The core itself. It is not a stone.", "reward": 12.0},
+	"constellation": {"name": "The Constellation", "hp": 2400.0, "r": 80, "c": "3a3f8a", "h": "dfe4ff", "line": "Its stars guard it. Put them out first.", "reward": 14.0},
+	"titan": {"name": "Clockwork Titan", "hp": 3000.0, "r": 86, "c": "6a5020", "h": "f0c860", "line": "Its armour opens as it turns. Strike when it glows.", "reward": 16.0},
+	"thornmother": {"name": "Thornmother", "hp": 3600.0, "r": 80, "c": "6a1a6a", "h": "ff9ae8", "line": "She grows thorns. Grinding them costs you battery.", "reward": 18.0},
+	"leviathan": {"name": "Storm Leviathan", "hp": 4300.0, "r": 82, "c": "1f4a8a", "h": "a8e0ff", "line": "It never stops moving. Dodge the strike markers.", "reward": 20.0},
+	"ossuary": {"name": "Ossuary King", "hp": 5000.0, "r": 84, "c": "8a8068", "h": "fff8e6", "line": "Kill it once. It will not stay dead.", "reward": 22.0},
+	"archon": {"name": "Prism Archon", "hp": 5800.0, "r": 80, "c": "3a8a70", "h": "e8fff6", "line": "When it shines, it reflects. Back off or pay for it.", "reward": 25.0},
+	"singularity": {"name": "The Singularity", "hp": 6800.0, "r": 78, "c": "2a1a6a", "h": "c8b8ff", "line": "It pulls everything in. Including you.", "reward": 28.0},
+	"firstkindler": {"name": "The First Kindler", "hp": 9000.0, "r": 94, "c": "8a6a2a", "h": "fff6c8", "line": "The one who lit the Heart. It knows every trick.", "reward": 40.0},
 	"abyss": {"name": "Abyssal Horror", "hp": 900.0, "r": 84, "c": "26264a", "h": "8f8fff", "line": "Something older than the Kindlers.", "reward": 10.0},
 }
+
+## Abyss bosses pick two of these each time.
+const ABYSS_MODS := ["plates", "heat", "regen", "windows", "reflect", "pull", "revive", "thorns"]
 
 const POWERS := {
 	"overclock": {"name": "Overclock", "desc": "Double hit speed", "dur": 6.0, "c": "46e0cf"},
@@ -85,6 +156,9 @@ const POWERS := {
 	"shock": {"name": "Shockwave", "desc": "Hits every rock", "dur": 0.0, "c": "ff7a3d"},
 	"swarm": {"name": "Swarm", "desc": "Extra drones", "dur": 10.0, "c": "c9a8ff"},
 	"nova": {"name": "Nova", "desc": "Every hit crits", "dur": 6.0, "c": "ff4d6d"},
+	"storm": {"name": "Thunderhead", "desc": "Lightning strikes everywhere", "dur": 6.0, "c": "4aa8ff"},
+	"prismatic": {"name": "Prismatic", "desc": "x5 drops", "dur": 6.0, "c": "aaffd6"},
+	"blackhole": {"name": "Black Hole", "desc": "Pulls every rock in", "dur": 6.0, "c": "8a6cff"},
 }
 
 # Upgrade tree. x,y are grid cells; b = biome that must be unlocked to show it.
@@ -154,6 +228,44 @@ const TREE := [
 	{"id": "novacap", "n": "Nova Capsules", "d": "Nova capsules can appear: every hit is a critical hit for a while.", "x": 1, "y": 5, "p": "graviton", "m": 1, "c": {"spore": 22.0}, "g": 1.0, "fx": [["pw_nova", "=", 1.0]], "i": "star", "b": 5},
 	{"id": "hunter", "n": "Hunter Drones", "d": "Drones can land critical hits and start arcs.", "x": 0, "y": 6, "p": "dronebay", "m": 1, "c": {"relic": 18.0}, "g": 1.0, "fx": [["drone_crit", "=", 1.0]], "i": "star", "b": 6},
 	{"id": "heartdrone", "n": "Heart Drones", "d": "x2 drone damage per level.", "x": 0, "y": 7, "p": "hunter", "m": 3, "c": {"heart": 15.0}, "g": 2.6, "fx": [["drone_dmg", "x", 2.0]], "i": "heart", "b": 7},
+	# ---- Act II ----
+	# Damage (up)
+	{"id": "starbit", "n": "Starforged Bit", "d": "x2.5 damage per level. Forged from fallen stars.", "x": 0, "y": -12, "p": "heartbit", "m": 5, "c": {"stardust": 20.0}, "g": 2.2, "fx": [["dmg", "x", 2.5]], "i": "star", "b": 8},
+	{"id": "cogteeth", "n": "Clockwork Teeth", "d": "+15% hit speed per level.", "x": -1, "y": -13, "p": "starbit", "m": 10, "c": {"brass": 15.0}, "g": 1.8, "fx": [["speed", "%", 15.0]], "i": "gear", "b": 9},
+	{"id": "voidedge", "n": "Void Edge", "d": "+1x critical damage per level.", "x": 1, "y": -13, "p": "starbit", "m": 10, "c": {"bloom": 15.0}, "g": 1.8, "fx": [["critm", "+", 1.0]], "i": "crack", "b": 10},
+	{"id": "stormcore", "n": "Storm Core", "d": "x2 damage per level.", "x": 0, "y": -14, "p": "starbit", "m": 5, "c": {"volt": 20.0}, "g": 2.3, "fx": [["dmg", "x", 2.0]], "i": "bolt", "b": 11},
+	{"id": "chainstorm", "n": "Chain Lightning", "d": "Arcs jump to 2 more rocks and hit 50% harder, per level.", "x": -2, "y": -14, "p": "cogteeth", "m": 3, "c": {"volt": 30.0}, "g": 2.5, "fx": [["chain_n", "+", 2.0], ["chain", "+", 50.0]], "i": "fork", "b": 11},
+	{"id": "marrow", "n": "Marrow Drill", "d": "x1.5 damage against bosses per level.", "x": 2, "y": -14, "p": "voidedge", "m": 10, "c": {"fossil": 20.0}, "g": 1.9, "fx": [["boss", "x", 1.5]], "i": "skull", "b": 12},
+	{"id": "prismbit", "n": "Prism Bit", "d": "x3 damage per level. Splits the light, splits the rock.", "x": 0, "y": -15, "p": "stormcore", "m": 5, "c": {"prism": 25.0}, "g": 2.4, "fx": [["dmg", "x", 3.0]], "i": "gem", "b": 13},
+	{"id": "collapse", "n": "Collapse Bit", "d": "x4 damage per level.", "x": 0, "y": -16, "p": "prismbit", "m": 4, "c": {"grav": 25.0}, "g": 2.6, "fx": [["dmg", "x", 4.0]], "i": "target", "b": 14},
+	{"id": "firstbit", "n": "The First Bit", "d": "x10 damage per level. The tool that lit the Heart.", "x": 0, "y": -17, "p": "collapse", "m": 3, "c": {"aether": 30.0}, "g": 3.0, "fx": [["dmg", "x", 10.0]], "i": "flame", "b": 15},
+	# Economy (left)
+	{"id": "stargild", "n": "Star Gilding", "d": "x1.6 of every resource per level.", "x": -8, "y": 1, "p": "ledger", "m": 5, "c": {"stardust": 18.0}, "g": 2.0, "fx": [["res", "x", 1.6]], "i": "coin", "b": 8},
+	{"id": "rack4", "n": "Clockwork Rack", "d": "+1 module slot.", "x": -8, "y": 0, "p": "rack3", "m": 1, "c": {"brass": 40.0}, "g": 1.0, "fx": [["slots", "+", 1.0]], "i": "rack", "b": 9},
+	{"id": "jackseam", "n": "Jackpot Seams", "d": "Golden jackpot rocks appear 50% more often per level.", "x": -9, "y": 0, "p": "rack4", "m": 5, "c": {"brass": 25.0}, "g": 2.0, "fx": [["jack", "%", 50.0]], "i": "coin", "b": 9},
+	{"id": "bloomharvest", "n": "Bloom Harvest", "d": "+40% of every resource per level.", "x": -9, "y": 1, "p": "stargild", "m": 10, "c": {"bloom": 14.0}, "g": 1.8, "fx": [["res", "%", 40.0]], "i": "coin", "b": 10},
+	{"id": "bonebounty", "n": "Bone Bounty", "d": "+100% boss rewards per level.", "x": -10, "y": 1, "p": "bloomharvest", "m": 5, "c": {"fossil": 20.0}, "g": 2.1, "fx": [["bounty", "%", 100.0]], "i": "skull", "b": 12},
+	{"id": "rack5", "n": "Prism Rack", "d": "+1 module slot.", "x": -10, "y": 0, "p": "jackseam", "m": 1, "c": {"prism": 40.0}, "g": 1.0, "fx": [["slots", "+", 1.0]], "i": "rack", "b": 13},
+	{"id": "gravsieve", "n": "Gravity Sieve", "d": "x2 of every resource per level.", "x": -11, "y": 1, "p": "bonebounty", "m": 5, "c": {"grav": 20.0}, "g": 2.3, "fx": [["res", "x", 2.0]], "i": "magnet", "b": 14},
+	{"id": "aetherledger", "n": "Aether Ledger", "d": "x3 of every resource per level.", "x": -11, "y": 0, "p": "rack5", "m": 3, "c": {"aether": 25.0}, "g": 2.8, "fx": [["res", "x", 3.0]], "i": "book", "b": 15},
+	# Battery (right)
+	{"id": "starcell", "n": "Starlight Cells", "d": "+25% battery per level.", "x": 7, "y": 1, "p": "ancientbat", "m": 5, "c": {"stardust": 16.0}, "g": 2.0, "fx": [["bat", "%", 25.0]], "i": "battery", "b": 8},
+	{"id": "clockspring", "n": "Clockspring", "d": "Each dig starts with 2 more seconds of free battery, per level.", "x": 7, "y": 0, "p": "stasis", "m": 5, "c": {"brass": 16.0}, "g": 2.0, "fx": [["stasis", "+", 2.0]], "i": "clock", "b": 9},
+	{"id": "voidsink", "n": "Void Sink", "d": "Battery drain grows 10% slower per level.", "x": 8, "y": 1, "p": "starcell", "m": 5, "c": {"bloom": 16.0}, "g": 2.0, "fx": [["drain", "x", 0.9]], "i": "snow", "b": 10},
+	{"id": "stormcap", "n": "Storm Capacitor", "d": "Battery cells give +1 second per level.", "x": 8, "y": 0, "p": "clockspring", "m": 5, "c": {"volt": 16.0}, "g": 2.0, "fx": [["cellsec", "+", 1.0]], "i": "cell", "b": 11},
+	{"id": "amberbat", "n": "Amber Battery", "d": "+30% battery per level.", "x": 9, "y": 1, "p": "voidsink", "m": 5, "c": {"fossil": 16.0}, "g": 2.1, "fx": [["bat", "%", 30.0]], "i": "battery", "b": 12},
+	{"id": "prismwarp", "n": "Prism Warp", "d": "Power-ups last 20% longer per level.", "x": 9, "y": 0, "p": "stormcap", "m": 5, "c": {"prism": 16.0}, "g": 2.0, "fx": [["pdur", "%", 20.0]], "i": "clock", "b": 13},
+	{"id": "horizon", "n": "Event Horizon", "d": "Battery drain grows 20% slower per level.", "x": 10, "y": 1, "p": "amberbat", "m": 3, "c": {"grav": 20.0}, "g": 2.4, "fx": [["drain", "x", 0.8]], "i": "snow", "b": 14},
+	{"id": "eternal", "n": "Eternal Cell", "d": "+100% battery per level.", "x": 10, "y": 0, "p": "prismwarp", "m": 2, "c": {"aether": 30.0}, "g": 3.0, "fx": [["bat", "%", 100.0]], "i": "battery", "b": 15},
+	# Drones and power-ups (down)
+	{"id": "stardrone", "n": "Star Drones", "d": "+2 drones per level.", "x": 0, "y": 8, "p": "heartdrone", "m": 2, "c": {"stardust": 30.0}, "g": 2.5, "fx": [["drones", "+", 2.0]], "i": "drone", "b": 8},
+	{"id": "clockdrone", "n": "Clockwork Drones", "d": "x2 drone damage per level.", "x": 1, "y": 8, "p": "stardrone", "m": 5, "c": {"brass": 20.0}, "g": 2.2, "fx": [["drone_dmg", "x", 2.0]], "i": "gear", "b": 9},
+	{"id": "bloomburst", "n": "Bloom Burst", "d": "+6 rocks on screen and +20% spawn rate per level.", "x": -1, "y": 8, "p": "stardrone", "m": 5, "c": {"bloom": 16.0}, "g": 2.0, "fx": [["cap", "+", 6.0], ["spawn", "%", 20.0]], "i": "grid", "b": 10},
+	{"id": "stormcaps", "n": "Thunderhead Capsules", "d": "Thunderhead capsules can appear: lightning strikes rocks all over the cave.", "x": 0, "y": 9, "p": "stardrone", "m": 1, "c": {"volt": 25.0}, "g": 1.0, "fx": [["pw_storm", "=", 1.0]], "i": "bolt", "b": 11},
+	{"id": "bonedrone", "n": "Bone Drones", "d": "x2 drone damage per level, and drones can land critical hits.", "x": 1, "y": 9, "p": "clockdrone", "m": 3, "c": {"fossil": 20.0}, "g": 2.3, "fx": [["drone_dmg", "x", 2.0], ["drone_crit", "=", 1.0]], "i": "skull", "b": 12},
+	{"id": "prismcaps", "n": "Prismatic Capsules", "d": "Prismatic capsules can appear: x5 drops for a while.", "x": -1, "y": 9, "p": "bloomburst", "m": 1, "c": {"prism": 25.0}, "g": 1.0, "fx": [["pw_prismatic", "=", 1.0]], "i": "gem", "b": 13},
+	{"id": "holecaps", "n": "Black Hole Capsules", "d": "Black Hole capsules can appear: every rock is pulled into your drill.", "x": 0, "y": 10, "p": "stormcaps", "m": 1, "c": {"grav": 25.0}, "g": 1.0, "fx": [["pw_blackhole", "=", 1.0]], "i": "orbit", "b": 14},
+	{"id": "kindlerswarm", "n": "Kindler Swarm", "d": "+3 drones and x3 drone damage per level.", "x": 0, "y": 11, "p": "holecaps", "m": 2, "c": {"aether": 30.0}, "g": 3.0, "fx": [["drones", "+", 3.0], ["drone_dmg", "x", 3.0]], "i": "drone", "b": 15},
 ]
 
 # Infinite upgrades, one per resource: the long-term sink for every resource.
@@ -166,6 +278,14 @@ const MASTERY := [
 	{"id": "m_spore", "res": "spore", "n": "Spore Mastery", "d": "+4% rock spawn rate per level.", "base": 15.0, "g": 1.25, "fx": [["spawn", "%", 4.0]], "b": 5},
 	{"id": "m_relic", "res": "relic", "n": "Relic Mastery", "d": "x1.08 damage against bosses per level.", "base": 12.0, "g": 1.26, "fx": [["boss", "x", 1.08]], "b": 6},
 	{"id": "m_heart", "res": "heart", "n": "Heart Mastery", "d": "x1.12 damage per level.", "base": 30.0, "g": 1.3, "fx": [["dmg", "x", 1.12]], "b": 1},
+	{"id": "m_stardust", "res": "stardust", "n": "Stardust Mastery", "d": "x1.06 damage per level.", "base": 30.0, "g": 1.25, "fx": [["dmg", "x", 1.06]], "b": 8},
+	{"id": "m_brass", "res": "brass", "n": "Brass Mastery", "d": "x1.03 hit speed per level.", "base": 30.0, "g": 1.26, "fx": [["speed", "x", 1.03]], "b": 9},
+	{"id": "m_bloom", "res": "bloom", "n": "Bloom Mastery", "d": "x1.06 of every resource per level.", "base": 30.0, "g": 1.27, "fx": [["res", "x", 1.06]], "b": 10},
+	{"id": "m_volt", "res": "volt", "n": "Volt Mastery", "d": "+0.3x critical damage and +5% arc damage per level.", "base": 30.0, "g": 1.27, "fx": [["critm", "+", 0.3], ["chain", "+", 5.0]], "b": 11},
+	{"id": "m_fossil", "res": "fossil", "n": "Fossil Mastery", "d": "x1.1 damage against bosses per level.", "base": 30.0, "g": 1.28, "fx": [["boss", "x", 1.1]], "b": 12},
+	{"id": "m_prism", "res": "prism", "n": "Prism Mastery", "d": "x1.08 drone damage and +2% jackpot chance per level.", "base": 30.0, "g": 1.28, "fx": [["drone_dmg", "x", 1.08], ["jack", "%", 2.0]], "b": 13},
+	{"id": "m_grav", "res": "grav", "n": "Graviton Mastery", "d": "+2% battery per level.", "base": 30.0, "g": 1.29, "fx": [["bat", "%", 2.0]], "b": 14},
+	{"id": "m_aether", "res": "aether", "n": "Aether Mastery", "d": "x1.15 damage per level.", "base": 30.0, "g": 1.3, "fx": [["dmg", "x", 1.15]], "b": 15},
 ]
 
 # Modules: crafted once, equipped in slots, levelled forever (cost grows).
@@ -180,6 +300,14 @@ const MODULES := [
 	{"id": "seeder", "n": "Spore Seeder", "d": "+6% rock spawn rate and +1 rock cap per level.", "craft": {"spore": 25.0}, "up": {"frost": 50.0, "spore": 5.0}, "g": 1.35, "fx": [["spawn", "%", 6.0], ["cap", "+", 1.0]], "i": "wave", "b": 5},
 	{"id": "compass", "n": "Relic Compass", "d": "+0.4% power-up chance and +5% power-up duration per level.", "craft": {"relic": 15.0}, "up": {"spore": 50.0, "relic": 4.0}, "g": 1.36, "fx": [["power", "+", 0.4], ["pdur", "%", 5.0]], "i": "capsule", "b": 6},
 	{"id": "heartlens", "n": "Heart Lens", "d": "x1.15 damage against bosses and +20% boss rewards per level.", "craft": {"heart": 6.0}, "up": {"relic": 40.0, "heart": 3.0}, "g": 1.38, "fx": [["boss", "x", 1.15], ["bounty", "%", 20.0]], "i": "heart", "b": 1},
+	{"id": "starlens", "n": "Star Lens", "d": "+15% damage per level.", "craft": {"stardust": 30.0}, "up": {"heart": 3.0, "stardust": 6.0}, "g": 1.34, "fx": [["dmg", "%", 15.0]], "i": "star", "b": 8},
+	{"id": "governor", "n": "Clockwork Governor", "d": "+4% hit speed per level.", "craft": {"brass": 30.0}, "up": {"stardust": 40.0, "brass": 6.0}, "g": 1.35, "fx": [["speed", "%", 4.0]], "i": "gear", "b": 9},
+	{"id": "bloomheart", "n": "Bloom Heart", "d": "+15% of every resource per level.", "craft": {"bloom": 30.0}, "up": {"brass": 40.0, "bloom": 6.0}, "g": 1.35, "fx": [["res", "%", 15.0]], "i": "coin", "b": 10},
+	{"id": "stormcoil", "n": "Storm Coil", "d": "+25% arc damage and +1% critical chance per level.", "craft": {"volt": 30.0}, "up": {"bloom": 40.0, "volt": 6.0}, "g": 1.36, "fx": [["chain", "+", 25.0], ["crit", "+", 1.0]], "i": "bolt", "b": 11},
+	{"id": "bonecharm", "n": "Bone Charm", "d": "x1.06 damage against bosses and +15% boss rewards per level.", "craft": {"fossil": 30.0}, "up": {"volt": 40.0, "fossil": 6.0}, "g": 1.36, "fx": [["boss", "x", 1.06], ["bounty", "%", 15.0]], "i": "skull", "b": 12},
+	{"id": "prismcore", "n": "Prism Core", "d": "+10% jackpot chance and +5% power-up duration per level.", "craft": {"prism": 30.0}, "up": {"fossil": 40.0, "prism": 6.0}, "g": 1.37, "fx": [["jack", "%", 10.0], ["pdur", "%", 5.0]], "i": "gem", "b": 13},
+	{"id": "gravlens", "n": "Gravity Lens", "d": "Rocks drift toward your drill, and +1 rock on screen, per level.", "craft": {"grav": 30.0}, "up": {"prism": 40.0, "grav": 6.0}, "g": 1.37, "fx": [["pull", "+", 0.3], ["cap", "+", 1.0]], "i": "magnet", "b": 14},
+	{"id": "kindlercore", "n": "Kindler Core", "d": "x1.1 damage per level. It never stops growing.", "craft": {"aether": 30.0}, "up": {"grav": 40.0, "aether": 6.0}, "g": 1.45, "fx": [["dmg", "x", 1.1]], "i": "flame", "b": 15},
 ]
 
 # Refinery: turn an older resource into the next one.
@@ -191,6 +319,14 @@ const RECIPES := [
 	{"from": "frost", "to": "spore", "rate": 50.0, "b": 5},
 	{"from": "spore", "to": "relic", "rate": 40.0, "b": 6},
 	{"from": "relic", "to": "heart", "rate": 30.0, "b": 7},
+	{"from": "heart", "to": "stardust", "rate": 10.0, "b": 8},
+	{"from": "stardust", "to": "brass", "rate": 30.0, "b": 9},
+	{"from": "brass", "to": "bloom", "rate": 30.0, "b": 10},
+	{"from": "bloom", "to": "volt", "rate": 30.0, "b": 11},
+	{"from": "volt", "to": "fossil", "rate": 30.0, "b": 12},
+	{"from": "fossil", "to": "prism", "rate": 30.0, "b": 13},
+	{"from": "prism", "to": "grav", "rate": 30.0, "b": 14},
+	{"from": "grav", "to": "aether", "rate": 30.0, "b": 15},
 ]
 
 # Reactor (prestige) upgrades, paid in Echoes. They survive every reforge.
@@ -207,6 +343,10 @@ const RESONANCE := [
 	{"id": "r_off", "n": "Offline Engines", "d": "Doubles Auto-Miner earnings and adds 4 hours to its limit, per level.", "base": 10.0, "g": 3.0, "m": 3, "fx": [["offline_x", "x", 2.0]]},
 	{"id": "r_power", "n": "Echo Capsules", "d": "+1% power-up chance per level.", "base": 4.0, "g": 1.8, "m": 5, "fx": [["power", "+", 1.0]]},
 	{"id": "r_drone", "n": "Ghost Drone", "d": "+1 drone per level.", "base": 8.0, "g": 2.5, "m": 3, "fx": [["drones", "+", 1.0]]},
+	{"id": "r_jack", "n": "Echo Jackpots", "d": "Jackpot rocks appear 25% more often per level.", "base": 6.0, "g": 1.9, "m": 8, "fx": [["jack", "%", 25.0]]},
+	{"id": "r_art", "n": "Relic Sense", "d": "Bosses drop artifacts 10% more often per level.", "base": 8.0, "g": 2.0, "m": 5, "fx": [["art", "+", 10.0]]},
+	{"id": "r_xp", "n": "Quick Study", "d": "+25% rig experience per level.", "base": 4.0, "g": 1.7, "m": 10, "fx": [["xp", "%", 25.0]]},
+	{"id": "r_deep", "n": "Deep Resonance", "d": "x2 damage and x2 resources per level.", "base": 200.0, "g": 3.0, "m": 0, "fx": [["dmg", "x", 2.0], ["res", "x", 2.0]]},
 ]
 
 const ABILITIES := {
@@ -249,7 +389,89 @@ const FEATS := [
 	{"id": "f_a1", "n": "Into the Dark", "d": "Reach Abyss depth 5.", "k": "abyss", "v": 5},
 	{"id": "f_a2", "n": "No Bottom", "d": "Reach Abyss depth 25.", "k": "abyss", "v": 25},
 	{"id": "f_ab", "n": "Kindler", "d": "Wake the Heart.", "k": "biomes", "v": 9},
+	{"id": "f_x2", "n": "Clockwatcher", "d": "Reach the Clockwork Depths.", "k": "biomes", "v": 10},
+	{"id": "f_x3", "n": "Stormrider", "d": "Reach the Storm Sea.", "k": "biomes", "v": 12},
+	{"id": "f_x4", "n": "Lightbender", "d": "Reach the Prism Spire.", "k": "biomes", "v": 14},
+	{"id": "f_x5", "n": "Second Kindler", "d": "Defeat the First Kindler.", "k": "biomes", "v": 17},
+	{"id": "f_a3", "n": "Bottomless", "d": "Reach Abyss depth 100.", "k": "abyss", "v": 100},
+	{"id": "f_j1", "n": "Gold Fever", "d": "Break 10 jackpot rocks.", "k": "jackpots", "v": 10},
+	{"id": "f_j2", "n": "Midas Drill", "d": "Break 250 jackpot rocks.", "k": "jackpots", "v": 250},
+	{"id": "f_v1", "n": "Collector", "d": "Find 10 different artifacts.", "k": "arts", "v": 10},
+	{"id": "f_v2", "n": "Curator", "d": "Find every artifact.", "k": "arts", "v": 33},
+	{"id": "f_v3", "n": "Polished", "d": "Raise an artifact to 5 stars.", "k": "art_max", "v": 5},
+	{"id": "f_k1", "n": "Contractor", "d": "Complete 10 contracts.", "k": "contracts", "v": 10},
+	{"id": "f_k2", "n": "Company Legend", "d": "Complete 100 contracts.", "k": "contracts", "v": 100},
+	{"id": "f_lv1", "n": "Seasoned Rig", "d": "Reach rig level 25.", "k": "level", "v": 25},
+	{"id": "f_lv2", "n": "Ancient Rig", "d": "Reach rig level 100.", "k": "level", "v": 100},
+	{"id": "f_c4", "n": "Unstoppable", "d": "Reach a 1,000 combo.", "k": "combo", "v": 1000},
+	{"id": "f_r5", "n": "Planet Eater", "d": "Break 2,500,000 rocks.", "k": "rocks", "v": 2500000},
 ]
+
+# ---------------- artifacts ----------------
+# Bosses drop artifacts. A duplicate adds a star (up to 5); each star repeats the effect.
+const RARITY := {
+	"common": {"n": "Common", "c": "9fb0c8", "w": 60.0},
+	"rare": {"n": "Rare", "c": "4aa8ff", "w": 28.0},
+	"epic": {"n": "Epic", "c": "c06aff", "w": 10.0},
+	"legendary": {"n": "Legendary", "c": "ffb84a", "w": 2.0},
+}
+const ART_STARS := 5
+const ARTIFACTS := [
+	{"id": "a_pick", "n": "Rusty Pickaxe", "r": "common", "d": "+5% damage per star.", "fx": [["dmg", "%", 5.0]], "i": "pickaxe"},
+	{"id": "a_lamp", "n": "Miner's Lamp", "r": "common", "d": "+5% resources per star.", "fx": [["res", "%", 5.0]], "i": "sparkle"},
+	{"id": "a_flask", "n": "Coffee Flask", "r": "common", "d": "+3% hit speed per star.", "fx": [["speed", "%", 3.0]], "i": "flask-conical"},
+	{"id": "a_watch", "n": "Pocket Watch", "r": "common", "d": "+2 seconds of battery per star.", "fx": [["bat", "+", 2.0]], "i": "timer"},
+	{"id": "a_boot", "n": "Steel-toe Boot", "r": "common", "d": "+6% damage against bosses per star.", "fx": [["boss", "%", 6.0]], "i": "shield-half"},
+	{"id": "a_coin", "n": "Lucky Coin", "r": "common", "d": "Jackpot rocks appear 10% more often per star.", "fx": [["jack", "%", 10.0]], "i": "coins"},
+	{"id": "a_map", "n": "Survey Map", "r": "common", "d": "Rich rocks appear 5% more often per star.", "fx": [["luck", "+", 5.0]], "i": "flag"},
+	{"id": "a_magnet", "n": "Horseshoe Magnet", "r": "common", "d": "Rocks drift a little toward your drill, per star.", "fx": [["pull", "+", 0.2]], "i": "magnet"},
+	{"id": "a_spring", "n": "Coiled Spring", "r": "common", "d": "+5% rock spawn rate per star.", "fx": [["spawn", "%", 5.0]], "i": "repeat"},
+	{"id": "a_hat", "n": "Lucky Hard Hat", "r": "common", "d": "+1% critical chance per star.", "fx": [["crit", "+", 1.0]], "i": "hard-hat"},
+	{"id": "a_badge", "n": "Union Badge", "r": "common", "d": "+10% rig experience per star.", "fx": [["xp", "%", 10.0]], "i": "shield"},
+	{"id": "a_aa", "n": "Spare Battery", "r": "common", "d": "Battery cells give +0.3 seconds per star.", "fx": [["cellsec", "+", 0.3]], "i": "battery-plus"},
+	{"id": "a_gyro", "n": "Gyroscope", "r": "rare", "d": "+8% hit speed per star.", "fx": [["speed", "%", 8.0]], "i": "rotate-ccw"},
+	{"id": "a_prism", "n": "Pocket Prism", "r": "rare", "d": "+0.25x critical damage per star.", "fx": [["critm", "+", 0.25]], "i": "gem"},
+	{"id": "a_fang", "n": "Warden's Fang", "r": "rare", "d": "+10% boss damage and +10% boss rewards per star.", "fx": [["boss", "%", 10.0], ["bounty", "%", 10.0]], "i": "sword"},
+	{"id": "a_lens", "n": "Seer's Lens", "r": "rare", "d": "+0.5% power-up chance per star.", "fx": [["power", "+", 0.5]], "i": "scan-eye"},
+	{"id": "a_cell", "n": "Kindler Cell", "r": "rare", "d": "+8% battery per star.", "fx": [["bat", "%", 8.0]], "i": "battery-charging"},
+	{"id": "a_compass", "n": "Deep Compass", "r": "rare", "d": "+12% resources per star.", "fx": [["res", "%", 12.0]], "i": "radar"},
+	{"id": "a_bolt", "n": "Bottled Lightning", "r": "rare", "d": "+20% arc damage per star.", "fx": [["chain", "+", 20.0]], "i": "zap"},
+	{"id": "a_ember", "n": "Undying Ember", "r": "rare", "d": "+10% burn damage per star.", "fx": [["burn", "+", 10.0]], "i": "flame"},
+	{"id": "a_wing", "n": "Drone Wing", "r": "rare", "d": "+15% drone damage per star.", "fx": [["drone_dmg", "%", 15.0]], "i": "rocket"},
+	{"id": "a_sand", "n": "Sand of Ages", "r": "rare", "d": "Power-ups last 6% longer per star.", "fx": [["pdur", "%", 6.0]], "i": "hourglass"},
+	{"id": "a_crown", "n": "Sentinel Crown", "r": "epic", "d": "x1.15 damage per star.", "fx": [["dmg", "x", 1.15]], "i": "trophy"},
+	{"id": "a_heart", "n": "Heart Fragment", "r": "epic", "d": "x1.15 resources per star.", "fx": [["res", "x", 1.15]], "i": "heart-pulse"},
+	{"id": "a_gear", "n": "Perpetual Gear", "r": "epic", "d": "Battery drain grows 6% slower per star.", "fx": [["drain", "x", 0.94]], "i": "infinity"},
+	{"id": "a_eye", "n": "Archon's Eye", "r": "epic", "d": "+4% critical chance per star.", "fx": [["crit", "+", 4.0]], "i": "eye"},
+	{"id": "a_star", "n": "Captive Star", "r": "epic", "d": "x1.2 damage against bosses per star.", "fx": [["boss", "x", 1.2]], "i": "star"},
+	{"id": "a_tome", "n": "Kindler Tome", "r": "epic", "d": "+25% rig experience and +5% resources per star.", "fx": [["xp", "%", 25.0], ["res", "%", 5.0]], "i": "book-open"},
+	{"id": "a_anvil", "n": "First Anvil", "r": "epic", "d": "x1.1 drone damage per star. At 5 stars, +1 drone.", "fx": [["drone_dmg", "x", 1.1], ["drones", "+", 0.2]], "i": "anvil"},
+	{"id": "a_bit", "n": "Kindler's Bit", "r": "legendary", "d": "x1.4 damage per star.", "fx": [["dmg", "x", 1.4]], "i": "drill"},
+	{"id": "a_seed", "n": "Seed of the Heart", "r": "legendary", "d": "x1.4 resources per star.", "fx": [["res", "x", 1.4]], "i": "atom"},
+	{"id": "a_crownstar", "n": "Crown of Stars", "r": "legendary", "d": "x1.25 damage and x1.25 resources per star.", "fx": [["dmg", "x", 1.25], ["res", "x", 1.25]], "i": "sparkles"},
+	{"id": "a_sigma", "n": "The Last Equation", "r": "legendary", "d": "+15% battery and battery drain grows 10% slower per star.", "fx": [["bat", "%", 15.0], ["drain", "x", 0.9]], "i": "sigma"},
+]
+
+# ---------------- contracts ----------------
+# Ada's work orders. Three are open at a time; targets grow as you complete more.
+const CONTRACTS := [
+	{"k": "rocks", "n": "Break %s rocks", "base": 150.0, "i": "pickaxe"},
+	{"k": "kind", "n": "Break %s %s rocks", "base": 50.0, "i": "target"},
+	{"k": "bosses", "n": "Defeat %s bosses", "base": 2.0, "i": "skull"},
+	{"k": "combo", "n": "Reach a %s combo in one dig", "base": 30.0, "i": "trending-up"},
+	{"k": "powers", "n": "Collect %s power-ups", "base": 5.0, "i": "pill"},
+	{"k": "res", "n": "Mine %s %s", "base": 1.0, "i": "coins"},
+	{"k": "jackpots", "n": "Break %s jackpot rocks", "base": 2.0, "i": "coins"},
+	{"k": "time", "n": "Last %s in one dig", "base": 45.0, "i": "timer"},
+	{"k": "cells", "n": "Use %s battery cells", "base": 6.0, "i": "battery-plus"},
+]
+
+# ---------------- rig level ----------------
+# Experience comes from everything you break. Each level: +3% damage, +2% resources.
+const XP_BASE := 30.0
+const XP_GROWTH := 1.16
+const LVL_DMG := 3.0
+const LVL_RES := 2.0
 
 # Story scenes. Speakers: ADA (Foreman, on the radio), BIT (the drill), HEART, LOG.
 const STORY := {
@@ -314,7 +536,59 @@ const STORY := {
 		["ADA", "BIT! Our heat taps... they're all back. Every one of them. You did it!"],
 		["BIT", "Objective complete. Request: permission to keep digging."],
 		["ADA", "Keep digging? There's nothing below the core."],
-		["BIT", "Sensors disagree. Something is down there. Something older than the Kindlers."],
+		["BIT", "Sensors disagree. There is more world below the core. Old Kindler country."],
+		["HEART", "THE FIRST KINDLER WAITS BELOW. THE ONE WHO LIT ME. IT HAS NOT SPOKEN IN TEN THOUSAND YEARS."],
+		["LOG", "Act II begins: the Starfall Caverns are open, below the Heart."]]},
+	"act2": {"t": "Deeper Still", "lines": [
+		["ADA", "BIT, while you were down in the Abyss we finished the deep survey. We were wrong about the bottom."],
+		["BIT", "Explain."],
+		["ADA", "Below the Heart there are eight more layers. Old Kindler country. The Abyss sits under all of it."],
+		["HEART", "THE FIRST KINDLER WAITS THERE. FIND IT, AND THE ABYSS WILL OPEN TO YOU AGAIN."],
+		["LOG", "Act II begins: the Starfall Caverns are open. Your Abyss record is kept."]]},
+	"vault": {"t": "Trinkets", "lines": [
+		["ADA", "That Warden dropped something besides rubble. An old Kindler trinket, by the look of it."],
+		["BIT", "Artifacts. They resonate with my systems. Duplicates resonate harder."],
+		["ADA", "I've cleared a shelf in the Vault for them. I'll pin work orders there too. Contracts pay well."],
+		["LOG", "Vault unlocked: artifacts, contracts and your rig level live here."]]},
+	"b9": {"t": "Still Turning", "lines": [
+		["ADA", "The Constellation's gone dark. What's below it?"],
+		["BIT", "Gears. Millions of them. The Kindlers built a machine the size of a continent."],
+		["ADA", "What does it do?"],
+		["BIT", "It turns. It has been turning for a very long time. I think it keeps something asleep."],
+		["LOG", "Jackpot Seams can now be bought in the tree. Golden rocks burst into huge payouts."]]},
+	"b10": {"t": "Nothing Grows Here", "lines": [
+		["BIT", "The machine has stopped. Behind it there are flowers, growing on empty space."],
+		["ADA", "That's impossible."],
+		["BIT", "So was a talking Heart. The thorns drain my battery while I grind them. Advising caution."]]},
+	"b11": {"t": "The Lightning Ocean", "lines": [
+		["ADA", "My instruments just maxed out. Is that... water?"],
+		["BIT", "Lightning, pooled like water. A sea of it. Something very large is swimming in it."],
+		["ADA", "Of course it is. Watch for the strike markers, BIT."]]},
+	"b12": {"t": "The Ossuary", "lines": [
+		["BIT", "Bones. Each rib is longer than the colony."],
+		["ADA", "What kills something that big?"],
+		["BIT", "The inscriptions say the Kindlers did. Then it came back, and they killed it again."],
+		["ADA", "Lovely. Hit it twice, then."]]},
+	"b13": {"t": "Bent Light", "lines": [
+		["BIT", "My sensors report three of me."],
+		["ADA", "Mirrors?"],
+		["BIT", "Prismite. It bends light, and memory. I can see the Kindlers here, as they were. They look tired."]]},
+	"b14": {"t": "Falling Up", "lines": [
+		["ADA", "BIT, your depth gauge is running backwards."],
+		["BIT", "Down has stopped meaning down. Everything here falls toward one point."],
+		["ADA", "The First Forge?"],
+		["BIT", "The First Forge. And whatever tends it."]]},
+	"b15": {"t": "Where the Fire Began", "lines": [
+		["HEART", "KINDLER. BELOW YOU IS WHERE I WAS LIT. THE FIRST OF YOU STILL TENDS THE FORGE."],
+		["BIT", "Is it friendly?"],
+		["HEART", "IT HAS NOT SPOKEN IN TEN THOUSAND YEARS."],
+		["ADA", "That's a no, BIT. Bring every drone you've got."]]},
+	"finale": {"t": "The Second Kindler", "lines": [
+		["BIT", "The First Kindler has stopped fighting. It is... handing me something."],
+		["LOG", "Received: the First Kindler's spark."],
+		["HEART", "IT CHOSE YOU. THE FIRE HAS A NEW KEEPER."],
+		["ADA", "BIT... does this make you the Kindler now?"],
+		["BIT", "It means I keep digging. Something under the Forge is louder than ever."],
 		["LOG", "The Abyss is open. It never ends: each boss you beat takes you one depth deeper."]]},
 	"abyss5": {"t": "Older Things", "lines": [
 		["BIT", "Abyss depth five. The rock here is not rock. It remembers being something else."],

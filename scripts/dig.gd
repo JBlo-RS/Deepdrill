@@ -74,6 +74,13 @@ var sat := 0.0
 var trail: Array = []
 var _sb := StyleBoxFlat.new()
 var banner_in := 0.0
+var kinds := {}
+var jackpots := 0
+var arts_found: Array = []
+var levels := 0
+var strikes: Array = []
+var storm_t := 0.0
+var thorn_t := 0.0
 
 
 func _ready() -> void:
@@ -225,7 +232,7 @@ func _clampp(p: Vector2) -> Vector2:
 
 func hp_scale() -> float:
 	var base := float(B["hp"])
-	if biome == 8:
+	if biome == D.ABYSS:
 		base *= pow(2.2, abyss_depth + loop)
 	else:
 		base *= pow(3.0, loop)
@@ -233,7 +240,7 @@ func hp_scale() -> float:
 
 
 func drop_scale() -> float:
-	if biome == 8:
+	if biome == D.ABYSS:
 		return pow(1.7, abyss_depth + loop)
 	return pow(2.2, loop)
 
@@ -284,6 +291,9 @@ func make_rock(type: String, pos: Vector2, big: bool = false) -> Dictionary:
 		r *= 1.8
 		hp *= 5.0
 		mult *= 8.0
+	var drift := Vector2.ZERO
+	if t.has("drift"):
+		drift = Vector2.from_angle(randf() * TAU) * randf_range(40.0, 70.0) * float(t["drift"])
 	if type == "cell":
 		hp = float(S["dmg"]) * 1.5
 	elif type == "capsule":
@@ -299,7 +309,8 @@ func make_rock(type: String, pos: Vector2, big: bool = false) -> Dictionary:
 		"born": 0.0, "hit": 0.0, "burn": 0.0, "bdps": 0.0, "armor": float(t.get("armor", 0.0)), "regen": float(t.get("regen", 0.0)),
 		"shape": t["shape"], "c": Color(t["c"]), "h": Color(t["h"]), "f": Color(t.get("f", "ffffff")), "hasf": t.has("f"),
 		"drop": t["drop"], "v": Vector2.ZERO, "boss": false, "power": "", "pts": _shape_pts(t["shape"]), "cracks": cracks, "fl": fl,
-		"explode": t.has("explode"), "split": int(t.get("split", 0)), "cell": t.has("cell"), "dead": false, "plate": false, "var": randi() % 3}
+		"explode": t.has("explode"), "split": int(t.get("split", 0)), "cell": t.has("cell"), "dead": false, "plate": false, "var": randi() % 3,
+		"drift": drift, "blink": t.has("blink"), "thorn": t.has("thorn"), "jackpot": t.has("jackpot"), "child": t.get("child", "sporeling")}
 
 
 func _free_spot(rad: float) -> Vector2:
@@ -336,6 +347,8 @@ func _spawn() -> void:
 		type = "cell"
 	elif randf() * 100.0 < float(S["power"]):
 		type = "capsule"
+	elif biome > 0 and randf() * 100.0 < float(S["jack"]):
+		type = "jackpot"
 	else:
 		var total := 0.0
 		var list: Array = B["rocks"]
@@ -352,12 +365,12 @@ func _spawn() -> void:
 				break
 		if type == "":
 			type = list[0][0]
-	var big := type != "cell" and type != "capsule" and randf() * 100.0 < float(S["big"])
+	var big := type != "cell" and type != "capsule" and type != "jackpot" and randf() * 100.0 < float(S["big"])
 	var rk := make_rock(type, Vector2.ZERO, big)
 	rk["p"] = _free_spot(rk["r"])
 	if type == "capsule":
 		var opts := ["overclock", "megabit", "goldrush"]
-		for k in ["warp", "shock", "swarm", "nova"]:
+		for k in ["warp", "shock", "swarm", "nova", "storm", "prismatic", "blackhole"]:
 			if float(S.get("pw_" + k, 0.0)) > 0.0:
 				opts.append(k)
 		rk["power"] = opts[randi() % opts.size()]
@@ -370,7 +383,7 @@ func _spawn_boss() -> void:
 	var kind: String = B["boss"]
 	var bd: Dictionary = D.BOSSES[kind]
 	var hp := float(bd["hp"]) * float(B["hp"])
-	if biome == 8:
+	if biome == D.ABYSS:
 		hp *= pow(2.2, abyss_depth + loop)
 	else:
 		hp *= pow(3.0, loop)
@@ -381,25 +394,32 @@ func _spawn_boss() -> void:
 		"rot": 0.0, "born": 0.0, "hit": 0.0, "burn": 0.0, "bdps": 0.0, "armor": 0.0, "regen": 0.0, "shape": "orb",
 		"c": Color(bd["c"]), "h": Color(bd["h"]), "f": Color(bd["h"]), "hasf": false, "drop": {}, "v": Vector2.ZERO, "boss": true,
 		"power": "", "pts": pts, "cracks": [], "fl": [], "explode": false, "split": 0, "cell": false, "dead": false, "plate": false,
-		"timer": 0.0, "timer2": 0.0, "shield_a": 0.0, "phase": 0, "tele_at": 0.8, "heat": -1.0, "name": bd["name"]}
+		"timer": 0.0, "timer2": 0.0, "shield_a": 0.0, "phase": 0, "tele_at": 0.8, "heat": -1.0, "name": bd["name"],
+		"drift": Vector2.ZERO, "blink": false, "thorn": false, "jackpot": false, "child": "", "var": 0}
 	if kind == "abyss":
-		boss["mods"] = ["plates", "heat", "regen"]
+		boss["mods"] = D.ABYSS_MODS.duplicate()
 		boss["mods"].shuffle()
 		boss["mods"].resize(2)
 	rocks.append(boss)
 	if kind == "colossus" or (kind == "abyss" and "plates" in boss["mods"]):
 		_add_plates(4, 0.07)
+	elif kind == "constellation":
+		_add_plates(3, 0.05, "comet", 60.0)
+	elif kind == "firstkindler":
+		_add_plates(4, 0.04, "kindlestone")
 	show_banner(bd["name"], bd["line"], Color(bd["h"]))
 	Sfx.play("boss")
 	Sfx.vibrate(120)
 	shake = 14.0
 
 
-func _add_plates(n: int, frac: float) -> void:
+func _add_plates(n: int, frac: float, look: String = "plate", gap: float = 34.0) -> void:
 	for i in n:
 		var pl := make_rock("magnetite", boss["p"], false)
 		pl["plate"] = true
 		pl["t"] = "plate"
+		pl["look"] = look
+		pl["gap"] = gap
 		pl["hp"] = boss["max"] * frac
 		pl["max"] = pl["hp"]
 		pl["drop"] = {}
@@ -451,6 +471,21 @@ func _step(dt: float) -> void:
 	elapsed += dt
 	# Battery: drains faster the longer the dig goes on.
 	var drain := 1.0 + elapsed * float(S["drain"])
+	# Thorns: grinding a thorn rock (or standing in a boss's pull core) drains faster.
+	var rad0 := drill_rad()
+	var thorny := false
+	for o in rocks:
+		if o["thorn"] and not o["dead"] and o["p"].distance_to(P) < rad0 + o["r"] * 0.6:
+			thorny = true
+			break
+	if thorny:
+		drain *= 2.5
+		thorn_t -= dt
+		if thorn_t <= 0.0:
+			thorn_t = 0.8
+			_text(P + Vector2(0, -rad0 - 24), "Thorns", Color("ff6ad5"), 22)
+	if not boss.is_empty() and _mech(boss, "pull") and boss["p"].distance_to(P) < boss["r"] * 0.9:
+		drain *= 2.0
 	if active.has("warp") or elapsed < float(S["stasis"]):
 		drain = 0.0
 	bat -= dt * drain
@@ -514,13 +549,45 @@ func _step(dt: float) -> void:
 					if not o["dead"] and o["p"].distance_to(dp) < o["r"] + 12.0:
 						damage(o, float(S["dmg"]) * float(S["drone_dmg"]) / 100.0, "drone")
 
-	# Rocks: growth, burning, regen, pull, plates.
+	# Thunderhead: lightning strikes a random rock every quarter second.
+	if active.has("storm"):
+		storm_t -= dt
+		if storm_t <= 0.0 and rocks.size() > 0:
+			storm_t = 0.25
+			var r: Dictionary = rocks[randi() % rocks.size()]
+			if not r["dead"]:
+				zaps.append({"a": Vector2(r["p"].x + randf_range(-80, 80), 0), "b": r["p"], "life": 0.25, "max": 0.25, "c": Color("9fd6ff")})
+				damage(r, float(S["dmg"]) * 6.0, "ability")
+
+	# Rocks: growth, burning, regen, pull, plates, drifting.
 	var pull := float(S["pull"])
+	var hole := active.has("blackhole")
 	for o in rocks.duplicate():
 		if o["dead"]:
 			continue
 		o["born"] = minf(1.0, o["born"] + dt * 4.0)
 		o["hit"] = maxf(0.0, o["hit"] - dt)
+		if o["drift"] != Vector2.ZERO:
+			o["p"] += o["drift"] * dt
+			if o["p"].x < 30.0 or o["p"].x > W - 30.0:
+				o["drift"].x *= -1.0
+			if o["p"].y < 200.0 + sat or o["p"].y > H - 160.0:
+				o["drift"].y *= -1.0
+			o["p"] = Vector2(clampf(o["p"].x, 30.0, W - 30.0), clampf(o["p"].y, 200.0 + sat, H - 160.0))
+		if o["v"] != Vector2.ZERO:
+			o["p"] += o["v"] * dt
+			o["v"] *= pow(0.08, dt)
+			if o["v"].length() < 2.0:
+				o["v"] = Vector2.ZERO
+			o["p"] = Vector2(clampf(o["p"].x, 20, W - 20), clampf(o["p"].y, 170, H - 150))
+		if hole and not o["boss"] and not o["plate"]:
+			var dh: Vector2 = P - o["p"]
+			if dh.length() > 6.0:
+				o["p"] += dh.normalized() * minf(dh.length(), 320.0 * dt)
+		if not boss.is_empty() and _mech(boss, "pull") and not o["boss"] and not o["plate"]:
+			var db: Vector2 = boss["p"] - o["p"]
+			if db.length() > boss["r"]:
+				o["p"] += db.normalized() * 45.0 * dt
 		if o["burn"] > 0.0:
 			o["burn"] -= dt
 			damage(o, o["bdps"] * dt, "burn")
@@ -532,7 +599,7 @@ func _step(dt: float) -> void:
 			o["hp"] = minf(o["max"], o["hp"] + o["max"] * o["regen"] * dt)
 		if o["plate"] and not boss.is_empty():
 			o["orbit"] += dt * 0.9
-			o["p"] = boss["p"] + Vector2.from_angle(o["orbit"]) * (boss["r"] + 34.0)
+			o["p"] = boss["p"] + Vector2.from_angle(o["orbit"]) * (boss["r"] + float(o.get("gap", 34.0)))
 		elif pull > 0.0 and not o["boss"]:
 			var d: Vector2 = P - o["p"]
 			var dist := d.length()
@@ -578,10 +645,24 @@ func damage(o: Dictionary, d: float, src: String) -> void:
 	if o["armor"] > 0.0 and not crit:
 		d *= 1.0 - o["armor"] * (1.0 - clampf(float(S["pierce"]) / 100.0, 0.0, 1.0))
 	if o["boss"]:
+		if _reflecting(o) and (src == "drill" or src == "drone"):
+			# Prism shine: hits bounce back into the battery.
+			if src == "drill":
+				bat = maxf(0.1, bat - 0.06)
+				if randf() < 0.12:
+					_text(o["p"] + Vector2(0, -o["r"] - 22), "Reflected", Color("aaffd6"), 20)
+			return
 		d *= float(S["boss"])
 		d *= _boss_shield(o, src)
 		if d <= 0.0:
 			return
+	elif o["blink"] and src != "burn":
+		# Void pods jump away the first time they are touched.
+		o["blink"] = false
+		rings.append({"p": o["p"], "r": o["r"], "to": o["r"] * 2.0, "life": 0.3, "max": 0.3, "c": o["h"], "w": 4.0})
+		o["p"] = _free_spot(o["r"])
+		o["born"] = 0.4
+		return
 	if src != "burn" and float(S["burn"]) > 0.0 and (src == "drill" or src == "drone"):
 		o["burn"] = float(S["burn_t"])
 		o["bdps"] = maxf(o["bdps"], float(S["dmg"]) * float(S["burn"]) / 100.0 * float(S["speed"]) * 0.5)
@@ -595,12 +676,67 @@ func damage(o: Dictionary, d: float, src: String) -> void:
 		elif Game.setting("nums") and (o["boss"] or o["big"]):
 			_text(o["p"] + Vector2(randf_range(-20, 20), -o["r"]), U.fmt(d), U.INK, 18)
 	if o["hp"] <= 0.0:
+		if o["boss"] and _mech(o, "revive") and not o.get("revived", false):
+			o["revived"] = true
+			o["hp"] = o["max"] * 0.5
+			o["born"] = 0.3
+			shake = 18.0
+			Sfx.play("boss", 0.8)
+			rings.append({"p": o["p"], "r": o["r"], "to": o["r"] * 3.0, "life": 0.6, "max": 0.6, "c": o["h"], "w": 10.0})
+			show_banner("It rises again", "Half its strength returns. Finish it.", o["h"])
+			return
 		_break(o, src)
+
+
+## Which mechanics a boss uses. Act II bosses each add one; the First Kindler
+## cycles through them by phase, and Abyss bosses roll two at random.
+func _mech(o: Dictionary, m: String) -> bool:
+	match o.get("kind", ""):
+		"maw", "heart":
+			return m == "heat"
+		"titan":
+			return m == "windows"
+		"thornmother":
+			return m == "thorns"
+		"leviathan":
+			return m == "strike" or m == "roam"
+		"ossuary":
+			return m == "revive" or m == "minions"
+		"archon":
+			return m == "reflect"
+		"singularity":
+			return m == "pull"
+		"firstkindler":
+			var ph := int(o.get("phase", 0))
+			if m == "revive":
+				return true
+			if ph == 0:
+				return m == "heat"
+			if ph == 1:
+				return m == "windows" or m == "thorns"
+			return m == "reflect" or m == "strike"
+		"abyss":
+			return m in o.get("mods", [])
+	return false
+
+
+## Titan armour opens for 2.2s out of every 5.2s.
+func _open(o: Dictionary) -> bool:
+	return fmod(float(o["timer2"]), 5.2) > 3.0
+
+
+## Archon shines for 2s out of every 7s (with a 0.7s warning before).
+func _reflecting(o: Dictionary) -> bool:
+	return _mech(o, "reflect") and fmod(float(o["timer"]), 7.0) > 5.0
 
 
 func _boss_shield(o: Dictionary, src: String) -> float:
 	var kind: String = o["kind"]
 	var mods: Array = o.get("mods", [])
+	if _mech(o, "windows") and not _open(o):
+		if (src == "drill" or src == "drone") and randf() < 0.08:
+			_text(o["p"] + Vector2(0, -o["r"] - 20), "Armoured. Wait for it to open", U.MUT, 18)
+		return 0.0
 	for r in rocks:
 		if r["plate"] and not r["dead"]:
 			if src == "drill" or src == "drone":
@@ -662,10 +798,17 @@ func _break(o: Dictionary, src: String) -> void:
 	combo_t = 1.6
 	best_combo = maxi(best_combo, combo)
 	broke += 1
+	kinds[o["t"]] = int(kinds.get(o["t"], 0)) + 1
 	progress += 3.0 if big else 1.0
+	_xp((3.0 if big else 1.0) * (1.0 + biome * 0.5))
 	var m: float = o["mult"] * float(S["res"]) * (1.0 + minf(combo * 0.5, float(S["combo"])) / 100.0)
 	if active.has("goldrush"):
 		m *= 3.0
+	if active.has("prismatic"):
+		m *= 5.0
+	if o["jackpot"]:
+		_jackpot(o, m)
+		return
 	var first := true
 	for k in o["drop"].keys():
 		var amt: float = float(o["drop"][k]) * m
@@ -686,11 +829,47 @@ func _break(o: Dictionary, src: String) -> void:
 				damage(r, float(S["dmg"]) * 4.0, "zap")
 	if o["split"] > 0:
 		for i in o["split"]:
-			var c := make_rock("sporeling", o["p"] + Vector2.from_angle(TAU * i / o["split"]) * o["r"], false)
+			var c := make_rock(o["child"], o["p"] + Vector2.from_angle(TAU * i / o["split"]) * o["r"], false)
 			c["v"] = Vector2.from_angle(TAU * i / o["split"]) * 120.0
 			rocks.append(c)
 	if src != "zap" and float(S["chain"]) > 0.0:
 		_chain(o["p"], int(S["chain_n"]))
+
+
+## Jackpot: the layer's whole rock table pays out at once, many times over.
+func _jackpot(o: Dictionary, m: float) -> void:
+	jackpots += 1
+	var pay := {}
+	for r in B["rocks"]:
+		for k in D.ROCKS[r[0]]["drop"].keys():
+			pay[k] = float(pay.get(k, 0.0)) + float(D.ROCKS[r[0]]["drop"][k]) * m * 12.0
+	var y := -10.0
+	for k in pay.keys():
+		_gain(k, pay[k])
+		_text(o["p"] + Vector2(0, y), "+" + U.fmt(pay[k]), Game.res_col(k), 24)
+		y -= 26.0
+	_text(o["p"] + Vector2(0, y - 10.0), "JACKPOT", U.GOLD, 40)
+	_xp(25.0 * (1.0 + biome * 0.5))
+	shake = maxf(shake, 12.0)
+	Sfx.play("win", 1.3)
+	Sfx.vibrate(90)
+	for i in 3:
+		rings.append({"p": o["p"], "r": 10.0 + i * 20.0, "to": 220.0 + i * 60.0, "life": 0.5 + i * 0.15, "max": 0.5 + i * 0.15, "c": U.GOLD, "w": 6.0})
+	for i in 40:
+		chips.append({"p": o["p"], "v": Vector2.from_angle(randf() * TAU) * randf_range(150, 420) + Vector2(0, -120), "life": randf_range(0.6, 1.1), "max": 1.1,
+			"c": U.GOLD if randf() < 0.6 else Color("fff2b0"), "s": randf_range(4, 8), "rot": randf() * TAU})
+
+
+## Rig experience. Levelling up mid-dig applies straight away.
+func _xp(a: float) -> void:
+	var ups := Game.add_xp(a)
+	if ups > 0:
+		levels += ups
+		var keep_bat := bat
+		S = Game.stats().duplicate()
+		bat = keep_bat
+		show_banner("Rig level %d" % int(Game.s["lvl"]), "+%d%% damage, +%d%% resources" % [int(D.LVL_DMG), int(D.LVL_RES)], U.GOLD)
+		Sfx.play("feat")
 
 
 func _chain(from: Vector2, n: int) -> void:
@@ -808,15 +987,65 @@ func _boss_update(dt: float) -> void:
 				o["phase"] = ph
 				_add_plates(3, 0.05)
 				show_banner("The Heart stirs", "Its guards are back. Break them.", o["h"])
-	if kind == "maw" or kind == "heart" or (kind == "abyss" and "heat" in mods):
+		"constellation":
+			var ph := 2 - int(o["hp"] / o["max"] * 3.0)
+			if ph > o["phase"]:
+				o["phase"] = ph
+				_add_plates(3, 0.05, "comet", 60.0)
+				show_banner("New stars ignite", "Put them out to reach the core.", o["h"])
+		"firstkindler":
+			var ph := clampi(2 - int(o["hp"] / o["max"] * 3.0), 0, 2)
+			if ph > o["phase"]:
+				o["phase"] = ph
+				_add_plates(3, 0.04, "kindlestone")
+				show_banner("The First Kindler shifts", ["", "Armour and thorns. Strike when it opens.", "It reflects and calls the storm."][ph], o["h"])
+	if not o.has("timer2"):
+		o["timer2"] = 0.0
+	if _mech(o, "windows") and not _mech(o, "heat"):
+		o["timer2"] += dt
+	if _mech(o, "heat"):
 		_heat(o, dt)
 	if kind == "abyss" and "regen" in mods and o["burn"] <= 0.0:
 		o["hp"] = minf(o["max"], o["hp"] + o["max"] * 0.02 * dt)
-	for r in rocks:
-		if r["v"] != Vector2.ZERO:
-			r["p"] += r["v"] * dt
-			r["v"] *= 0.92
-			r["p"] = Vector2(clampf(r["p"].x, 20, W - 20), clampf(r["p"].y, 170, H - 150))
+	if _mech(o, "roam"):
+		var tt: float = o["timer"]
+		o["p"] = Vector2(W / 2.0 + sin(tt * 0.55) * W * 0.3, H * 0.42 + sin(tt * 0.9) * H * 0.14)
+	if _mech(o, "pull"):
+		var dp: Vector2 = o["p"] - P
+		if dp.length() > 8.0:
+			P = _clampp(P + dp.normalized() * minf(dp.length(), 130.0 * dt))
+	if _mech(o, "thorns") or _mech(o, "minions"):
+		o["spawn_t"] = float(o.get("spawn_t", 0.0)) + dt
+		if o["spawn_t"] > 2.6:
+			o["spawn_t"] = 0.0
+			var kind2 := "thorn" if _mech(o, "thorns") else "bonelet"
+			var n := 0
+			for r in rocks:
+				if r["t"] == kind2:
+					n += 1
+			if n < 10:
+				for i in 2:
+					var c := make_rock(kind2, o["p"] + Vector2.from_angle(randf() * TAU) * (o["r"] + 40.0), false)
+					c["v"] = Vector2.from_angle(randf() * TAU) * 180.0
+					rocks.append(c)
+	if _mech(o, "strike"):
+		o["strike_t"] = float(o.get("strike_t", 0.0)) + dt
+		if o["strike_t"] > 3.4:
+			o["strike_t"] = 0.0
+			strikes.append({"p": P, "t": 1.1, "max": 1.1})
+			Sfx.play("alarm", 1.4, -4.0)
+	for st in strikes.duplicate():
+		st["t"] -= dt
+		if st["t"] <= 0.0:
+			strikes.erase(st)
+			zaps.append({"a": Vector2(st["p"].x + randf_range(-40, 40), 0), "b": st["p"], "life": 0.35, "max": 0.35, "c": Color("bfe6ff")})
+			rings.append({"p": st["p"], "r": 10.0, "to": 110.0, "life": 0.35, "max": 0.35, "c": Color("9fd6ff"), "w": 8.0})
+			Sfx.play("zap", 0.6)
+			shake = maxf(shake, 8.0)
+			if P.distance_to(st["p"]) < 100.0:
+				bat = maxf(0.1, bat - 2.5)
+				_text(P + Vector2(0, -60), "-2.5s", U.BAD, 30)
+				Sfx.vibrate(100)
 
 
 func _heat(o: Dictionary, dt: float) -> void:
@@ -854,7 +1083,16 @@ func _boss_killed(o: Dictionary) -> void:
 	var bd: Dictionary = D.BOSSES[o["kind"]]
 	var m: float = float(bd["reward"]) * float(S["res"]) * float(S["bounty"]) * o["mult"]
 	var key: String = B["res"]
-	if biome == 8:
+	strikes.clear()
+	for r in rocks.duplicate():
+		if r["t"] == "thorn" and biome != 10 or r["t"] == "bonelet":
+			rocks.erase(r)
+	_xp(30.0 * (1.0 + biome * 0.8) * (1.0 + loop * 0.25))
+	var times := int(Game.s["bosses"].get(o["kind"], 0))
+	Game.s["bosses"][o["kind"]] = times + 1
+	if times == 0 or randf() * 100.0 < 30.0 + float(S["art"]) + (10.0 if biome == D.ABYSS else 0.0):
+		_artifact_drop(o)
+	if biome == D.ABYSS:
 		_gain("echo", (2.0 + abyss_depth) * float(S["bounty"]))
 		abyss_depth += 1
 		Game.s["abyss"] = maxi(int(Game.s["abyss"]), abyss_depth)
@@ -869,11 +1107,29 @@ func _boss_killed(o: Dictionary) -> void:
 		if Game.unlock_next_biome(biome):
 			var nxt: Dictionary = D.BIOMES[biome + 1]
 			new_layer = nxt["name"]
-			story_keys.append("ending" if biome == 7 else "b%d" % (biome + 1))
+			if biome == D.HEART:
+				story_keys.append("ending")
+			elif biome == D.FINAL:
+				story_keys.append("finale")
+			else:
+				story_keys.append("b%d" % (biome + 1))
+			if biome == 0:
+				story_keys.append("vault")
 			show_banner("New layer: " + nxt["name"], "Choose it before your next dig.", Color(nxt["accent"]))
 		else:
 			show_banner("Depth %d" % (loop + 1), "The rock gets tougher and richer.", Color(B["accent"]))
 	_text(o["p"], bd["name"] + " defeated", Color(bd["h"]), 30)
+
+
+func _artifact_drop(o: Dictionary) -> void:
+	var got := Game.roll_artifact()
+	arts_found.append(got)
+	var a := Game.artifact(got["id"])
+	var col := Color(D.RARITY[a["r"]]["c"])
+	var what := "New artifact" if got["new"] else ("Melted down" if not got["melt"].is_empty() else "Artifact +1 star")
+	_text(o["p"] + Vector2(0, 40), "%s: %s" % [what, a["n"]], col, 26)
+	rings.append({"p": o["p"], "r": 20.0, "to": 260.0, "life": 0.7, "max": 0.7, "c": col, "w": 6.0})
+	Sfx.play("feat")
 
 
 # ---------------- ending ----------------
@@ -883,7 +1139,8 @@ func _end(reason: String) -> void:
 		return
 	over = true
 	var result := {"biome": biome, "loot": loot, "rocks": broke, "bosses": bosses_killed, "powers": powers_n, "cells": cells_n,
-		"combo": best_combo, "time": elapsed, "reason": reason, "story": story_keys, "new_layer": new_layer, "depth": loop}
+		"combo": best_combo, "time": elapsed, "reason": reason, "story": story_keys, "new_layer": new_layer, "depth": loop,
+		"kinds": kinds, "jackpots": jackpots, "arts": arts_found, "levels": levels}
 	Game.record_run(result)
 	_show_results(result)
 
@@ -1037,7 +1294,45 @@ func _show_results(r: Dictionary) -> void:
 		_stat_chip(chips, "skull", "%d boss%s" % [r["bosses"], "es" if r["bosses"] > 1 else ""], U.BAD)
 	if r["cells"] > 0:
 		_stat_chip(chips, "battery-plus", "%d cells" % r["cells"], U.GOOD)
+	if r["jackpots"] > 0:
+		_stat_chip(chips, "coins", "%d jackpot%s" % [r["jackpots"], "s" if r["jackpots"] > 1 else ""], U.GOLD)
+	if r["levels"] > 0:
+		_stat_chip(chips, "trending-up", "Rig level %d" % int(Game.s["lvl"]), U.GOLD)
 	box.add_child(chips)
+	for got in r["arts"]:
+		var a := Game.artifact(got["id"])
+		var col := Color(D.RARITY[a["r"]]["c"])
+		var ap := PanelContainer.new()
+		ap.add_theme_stylebox_override("panel", U.box(Color(col, 0.1), Color(col, 0.45), 22, 2, 12))
+		var ah := HBoxContainer.new()
+		ah.add_theme_constant_override("separation", 12)
+		ap.add_child(ah)
+		var ai := TextureRect.new()
+		ai.texture = U.icon(a["i"])
+		ai.custom_minimum_size = Vector2(44, 44)
+		ai.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ai.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ai.modulate = col
+		ah.add_child(ai)
+		var av := VBoxContainer.new()
+		av.add_theme_constant_override("separation", -2)
+		var an := Label.new()
+		an.text = a["n"]
+		an.add_theme_font_override("font", f_bold)
+		an.add_theme_font_size_override("font_size", 26)
+		an.add_theme_color_override("font_color", col)
+		av.add_child(an)
+		var sub := Label.new()
+		if not got["melt"].is_empty():
+			var mk: String = got["melt"].keys()[0]
+			sub.text = "Already perfect. Melted into %s %s" % [U.fmt(got["melt"][mk]), Game.res_info(mk)["name"].to_lower()]
+		else:
+			sub.text = "%s%s  ·  %d of %d stars" % [D.RARITY[a["r"]]["n"], "  ·  new!" if got["new"] else "", int(got["stars"]), D.ART_STARS]
+		sub.add_theme_font_size_override("font_size", 20)
+		sub.add_theme_color_override("font_color", U.MUT)
+		av.add_child(sub)
+		ah.add_child(av)
+		box.add_child(ap)
 	if r["new_layer"] != "":
 		var nl := Label.new()
 		nl.text = "New layer unlocked: " + r["new_layer"]
@@ -1118,7 +1413,7 @@ func _tex_of(o: Dictionary) -> Texture2D:
 	if o["boss"]:
 		return U.boss_tex(o["kind"])
 	if o["plate"]:
-		return U.rock_tex("plate", 0)
+		return U.rock_tex(o.get("look", "plate"), 0)
 	return U.rock_tex(o["t"], int(o.get("var", 0)))
 
 
@@ -1203,6 +1498,28 @@ func _draw_boss(ci: CanvasItem, o: Dictionary) -> void:
 		var a0: float = o["shield_a"]
 		ci.draw_arc(pos, r + 26.0, a0 - 1.2, a0 + 1.2, 40, Color("f2d9a0"), 12.0, true)
 		ci.draw_arc(pos, r + 40.0, a0 - 1.0, a0 + 1.0, 40, Color("f2d9a0", 0.5), 3.0, true)
+	if _mech(o, "windows"):
+		var open := _open(o)
+		var segs := 8
+		var spin: float = elapsed * (0.2 if open else 0.6)
+		for i in segs:
+			var a := spin + TAU * i / segs
+			var gapw := 0.18 if open else 0.04
+			ci.draw_arc(pos, r + 20.0, a + gapw, a + TAU / segs - gapw, 12, Color("f0c860") if open else Color("6a6458"), 9.0 if open else 14.0, true)
+		if open:
+			ci.draw_arc(pos, r + 34.0, 0, TAU, 64, Color("ffe08a", 0.5 + 0.3 * sin(elapsed * 12.0)), 3.0, true)
+	if _mech(o, "reflect"):
+		var t := fmod(float(o["timer"]), 7.0)
+		if t > 4.3:
+			var on := t > 5.0
+			var k2 := 1.0 if on else (t - 4.3) / 0.7
+			for i in 6:
+				var a := elapsed * 1.5 + TAU * i / 6.0
+				ci.draw_arc(pos, r + 18.0 + 8.0 * sin(elapsed * 8.0 + i), a, a + 0.7, 10, Color("e8fff6", 0.35 + 0.6 * k2), 8.0 if on else 3.0, true)
+	if _mech(o, "pull"):
+		for i in 4:
+			var rr := fmod(elapsed * 90.0 + i * 70.0, 280.0)
+			ci.draw_arc(pos, r + 280.0 - rr, 0, TAU, 64, Color("8a6cff", 0.25 * rr / 280.0), 2.0, true)
 	if o["heat"] >= 0.0:
 		var k: float = o["heat"] / 1.3
 		var rr: float = o["r"] + 170.0
@@ -1242,6 +1559,16 @@ func _draw_glow(ci: CanvasItem) -> void:
 	if S.is_empty():
 		return
 	var acc := Color(B["accent"])
+	# Lightning strike markers: shrinking ring where the bolt will land.
+	for st in strikes:
+		var k: float = 1.0 - st["t"] / st["max"]
+		ci.draw_arc(st["p"], 100.0, 0, TAU, 48, Color(0.6, 0.85, 1.0, 0.25 + 0.5 * k), 3.0 + 4.0 * k, true)
+		ci.draw_circle(st["p"], 100.0 * k, Color(0.5, 0.8, 1.0, 0.08 + 0.12 * k))
+	for o in rocks:
+		if o["jackpot"] and not o["dead"]:
+			var gp := _draw_pos(o)
+			var gr: float = o["r"] * (2.6 + 0.3 * sin(elapsed * 5.0))
+			ci.draw_texture_rect(glow_tex, Rect2(gp - Vector2(gr, gr), Vector2(gr, gr) * 2.0), false, Color(1.0, 0.85, 0.3, 0.55))
 	for m in motes:
 		var tw := 0.5 + 0.5 * sin(elapsed * 2.0 + m["ph"])
 		var s: float = m["s"] * 3.0
@@ -1347,7 +1674,7 @@ func _draw_hud(ci: CanvasItem) -> void:
 	var y := top + 104.0
 	if boss.is_empty():
 		var pf := clampf(progress / goal, 0.0, 1.0)
-		var lab := ("ABYSS DEPTH %d" % (abyss_depth + 1)) if biome == 8 else ("DEPTH %d" % (loop + 1))
+		var lab := ("ABYSS DEPTH %d" % (abyss_depth + 1)) if biome == D.ABYSS else ("DEPTH %d" % (loop + 1))
 		ci.draw_string(f_bold, Vector2(x + 6, y + 6), lab, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, U.INK)
 		if pf > 0.75:
 			var a := 0.55 + 0.45 * sin(elapsed * 6.0)

@@ -59,7 +59,19 @@ func _ready() -> void:
 	main.hub.show_page("journal")
 	await wait(10)
 	await snap("06_journal")
-	for b in [0, 2, 3, 7]:
+	Game.s["lvl"] = 14
+	Game.s["xp"] = 60.0
+	Game.ensure_contracts()
+	Game.s["contracts"][1]["prog"] = Game.s["contracts"][1]["target"]
+	for i in 14:
+		Game.roll_artifact()
+	main._show_hub()
+	await wait(10)
+	main.hub.show_page("vault")
+	await wait(10)
+	await snap("06b_vault")
+	Game.s["biomes"] = D.BIOMES.size()
+	for b in [0, 2, 3, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]:
 		main._start_dig(b)
 		var d = main.dig
 		for i in 200:
@@ -72,6 +84,8 @@ func _ready() -> void:
 					best = o
 			if best != null:
 				d.P = d.P.move_toward(best["p"], 12.0)
+			if i == 60 and b >= 8:
+				d.rocks.append(d.make_rock("jackpot", Vector2(270, 600), false))
 			if i == 120 and b >= 2:
 				d.progress = d.goal
 			await get_tree().process_frame

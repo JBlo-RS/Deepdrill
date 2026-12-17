@@ -6,17 +6,18 @@ The ground under the colony of Haldane's Reach is going cold. You are BIT, an ol
 
 ## What's in the game
 
-- **9 cave layers**, each with its own rocks, resource and boss: The Crust, Rustveins, Crystal Grotto, Magma Vents, Frozen Aquifer, Fungal Hollows, Sunken Ruins, The Heart and the endless Abyss.
-- **Rock mechanics**: armoured ice that only critical hits crack, exploding magma, puffballs that burst into sporelings, statues that heal, battery cells and power-up capsules.
-- **9 bosses**, each with its own fight: plates to break, teleporting, blast rings to dodge, healing, spore shields, a rotating shield and a three-phase final boss.
-- **A 61-node upgrade tree** with damage, economy, battery and drone branches, plus 10 modules, 8 masteries and 12 permanent Reactor upgrades.
+- **17 cave layers in two acts.** Act I: The Crust, Rustveins, Crystal Grotto, Magma Vents, Frozen Aquifer, Fungal Hollows, Sunken Ruins and The Heart. Act II: Starfall Caverns, Clockwork Depths, Void Garden, Storm Sea, Bone Halls, Prism Spire, Gravity Well and The First Forge. Then the endless Abyss.
+- **Rock mechanics**: armoured ice and cogs, exploding magma and pulsars, puffballs and blossoms that burst, healing statues and skulls, drifting comets, springs, eels and gravity orbs, void pods that jump away, thorns that drain the battery, battery cells, power-up capsules and golden Jackpot rocks.
+- **17 bosses**, each with its own fight: plates to break, teleporting, blast rings to dodge, healing, spore shields, a rotating shield, armour that only opens now and then, thorn and bone summoners, a sea serpent that calls lightning, a mirror that reflects your drill, a black hole that pulls you in, a boss that comes back to life, and the three-phase First Kindler. Abyss bosses roll two mechanics from the whole game.
+- **A 94-node upgrade tree** with damage, economy, battery and drone branches, plus 18 modules, 16 masteries and 16 permanent Reactor upgrades.
 - **Abilities**: Seismic Charge, Overdrive and Ion Storm.
-- **Power-ups**: Overclock, Mega Bit, Gold Rush, Time Warp, Shockwave, Swarm and Nova.
+- **10 power-ups**: Overclock, Mega Bit, Gold Rush, Time Warp, Shockwave, Swarm, Nova, Thunderhead, Prismatic and Black Hole.
+- **The Vault**: 33 artifacts in four rarities that bosses drop, each upgradable to 5 stars; rotating contracts from Ada; and a Rig Level that rises forever as you break rocks.
 - **Old resources stay useful**: every resource has an infinite Mastery upgrade, the Refinery turns old resources into new ones, modules cost a mix of resources and level up forever, and every resource counts toward prestige.
 - **The Reactor (prestige)**: reforge the rig for Echoes and spend them on permanent upgrades.
 - **Battery balance**: drain speeds up the longer a dig lasts, cells give less each time and are capped per dig, and you can end a dig early from the pause menu.
-- **Story**: 12 chapters told by Foreman Ada and BIT, replayable from the Journal.
-- **32 feats**, an Auto-Miner for offline earnings, procedural sound and music.
+- **Story**: 22 chapters told by Foreman Ada and BIT, replayable from the Journal.
+- **48 feats**, an Auto-Miner for offline earnings, procedural sound and music.
 
 ## Project layout
 

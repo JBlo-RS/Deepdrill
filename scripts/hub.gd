@@ -64,7 +64,7 @@ func _ready() -> void:
 	col.add_child(stack)
 
 	_build_tree_page()
-	for p in ["forge", "reactor", "journal", "settings"]:
+	for p in ["forge", "vault", "reactor", "journal", "settings"]:
 		var sc := ScrollContainer.new()
 		sc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -79,6 +79,8 @@ func _ready() -> void:
 	col.add_child(_build_descend())
 	col.add_child(_build_nav())
 	Game.changed.connect(_on_changed)
+	Game.level_up.connect(_on_level)
+	Game.ensure_contracts()
 	show_page("tree")
 	_refresh_all()
 
@@ -114,6 +116,11 @@ func _process(d: float) -> void:
 	bg_mat.set_shader_parameter("light_pos", Vector2(vs.x * (0.5 + 0.25 * sin(_t * 0.3)), vs.y * 0.42))
 	if biome_card:
 		biome_card.queue_redraw()
+
+
+func _on_level(l: int) -> void:
+	Sfx.play("feat")
+	Game.toast.emit("Rig level %d  ·  +%d%% damage, +%d%% resources" % [l, int(D.LVL_DMG), int(D.LVL_RES)], U.GOLD)
 
 
 func _on_changed() -> void:
@@ -185,11 +192,11 @@ func _btn(text: String, cb: Callable, primary: bool = false, enabled: bool = tru
 	return b
 
 
-func _cost_row(cost: Dictionary) -> HFlowContainer:
+func _cost_row(cost: Dictionary, reward: bool = false) -> HFlowContainer:
 	var row := HFlowContainer.new()
 	row.add_theme_constant_override("h_separation", 14)
 	for k in cost.keys():
-		var have := Game.res(k) >= float(cost[k])
+		var have := reward or Game.res(k) >= float(cost[k])
 		var h := HBoxContainer.new()
 		h.add_theme_constant_override("separation", 4)
 		var kk: String = k
@@ -229,6 +236,8 @@ func _section(parent: Control, title: String, sub: String = "") -> void:
 func _refresh_resbar() -> void:
 	for c in resbar.get_children():
 		c.queue_free()
+	if Game.vault_open():
+		resbar.add_child(_level_chip())
 	for r in D.RES:
 		var id: String = r["id"]
 		if not Game.res_seen(id):
@@ -245,7 +254,7 @@ func _refresh_resbar() -> void:
 # ---------------- pages ----------------
 
 func show_page(p: String) -> void:
-	if (p == "reactor" and not Game.reactor_open()) or (p == "forge" and not Game.forge_open()):
+	if (p == "reactor" and not Game.reactor_open()) or (p == "forge" and not Game.forge_open()) or (p == "vault" and not Game.vault_open()):
 		return
 	if p != "tree":
 		Game.mark_seen("tab_" + p)
@@ -268,6 +277,7 @@ func _rebuild(p: String) -> void:
 		c.queue_free()
 	match p:
 		"forge": _build_forge(vb)
+		"vault": _build_vault(vb)
 		"reactor": _build_reactor(vb)
 		"journal": _build_journal(vb)
 		"settings": _build_settings(vb)
@@ -532,7 +542,8 @@ func _build_reactor(vb: VBoxContainer) -> void:
 
 func _build_journal(vb: VBoxContainer) -> void:
 	_section(vb, "Story", "Tap a chapter to hear it again.")
-	var order := ["intro", "first_return", "b1", "b2", "b3", "b4", "first_reforge", "b5", "b6", "b7", "ending", "abyss5"]
+	var order := ["intro", "first_return", "b1", "vault", "b2", "b3", "b4", "first_reforge", "b5", "b6", "b7", "ending", "act2",
+		"b9", "b10", "b11", "b12", "b13", "b14", "b15", "finale", "abyss5"]
 	var n := 0
 	for key in order:
 		if not Game.seen(key):
@@ -574,6 +585,130 @@ func _build_journal(vb: VBoxContainer) -> void:
 	vb.add_child(grid)
 
 
+# ---- vault ----
+
+## Small "LV 12" badge with an experience ring, shown first in the resource bar.
+func _level_chip() -> Control:
+	return _icon(func(ci):
+		var c: Vector2 = ci.size / 2.0
+		var k := clampf(float(Game.s["xp"]) / Game.xp_need(), 0.0, 1.0)
+		ci.draw_circle(c, 19, Color(U.GOLD, 0.12))
+		ci.draw_arc(c, 19, -PI / 2.0, -PI / 2.0 + TAU, 40, Color(1, 1, 1, 0.1), 3.0, true)
+		ci.draw_arc(c, 19, -PI / 2.0, -PI / 2.0 + TAU * k, 40, U.GOLD, 3.0, true)
+		U.text_c(ci, U.font("bold"), str(int(Game.s["lvl"])), c + Vector2(0, 7), 18, U.GOLD), 44)
+
+
+func _bar_ctrl(k: float, col: Color, h: float = 14.0) -> Control:
+	var c := _icon(func(ci):
+		var r := Rect2(Vector2.ZERO, Vector2(ci.size.x, h))
+		ci.draw_style_box(U.box(Color(1, 1, 1, 0.07), Color(0, 0, 0, 0), int(h / 2.0), 0, 0), r)
+		if k > 0.0:
+			ci.draw_style_box(U.box(col, Color(0, 0, 0, 0), int(h / 2.0), 0, 0), Rect2(Vector2.ZERO, Vector2(maxf(h, ci.size.x * clampf(k, 0.0, 1.0)), h))), h)
+	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	c.custom_minimum_size = Vector2(0, h)
+	return c
+
+
+func _build_vault(vb: VBoxContainer) -> void:
+	# Rig level.
+	var lv := int(Game.s["lvl"])
+	_section(vb, "Rig level %d" % lv, "Everything you break earns experience. Each level adds +%d%% damage and +%d%% resources, for good." % [int(D.LVL_DMG), int(D.LVL_RES)])
+	var lc := _card(vb, U.GOLD)
+	lc.add_child(_tile("trending-up", U.GOLD, 80))
+	var lvv := VBoxContainer.new()
+	lvv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lvv.add_child(_label("Now: +%d%% damage, +%d%% resources" % [int(D.LVL_DMG * lv), int(D.LVL_RES * lv)], 26))
+	lvv.add_child(_bar_ctrl(float(Game.s["xp"]) / Game.xp_need(), U.GOLD))
+	lvv.add_child(_label("%s / %s experience to level %d" % [U.fmt(float(Game.s["xp"])), U.fmt(Game.xp_need()), lv + 1], 22, U.MUT))
+	lc.add_child(lvv)
+
+	# Contracts.
+	_section(vb, "Contracts", "Work orders from Ada. Progress counts in any dig. You can swap one for free after each dig.")
+	Game.ensure_contracts()
+	for i in Game.s["contracts"].size():
+		var c: Dictionary = Game.s["contracts"][i]
+		var done: bool = float(c["prog"]) >= float(c["target"])
+		var h := _card(vb, U.GOLD if done else U.LINE)
+		var ic: String = c["i"]
+		h.add_child(_tile(ic, U.GOLD if done else U.AC, 76))
+		var v := VBoxContainer.new()
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		v.add_child(_label(c["text"], 26, U.INK, true))
+		v.add_child(_bar_ctrl(float(c["prog"]) / float(c["target"]), U.GOLD if done else U.AC, 10))
+		var pr := "%s / %s" % [U.fmt(float(c["prog"])), U.fmt(float(c["target"]))]
+		if c["k"] == "time":
+			pr = "%s / %s" % [U.fmt_time(float(c["prog"])), U.fmt_time(float(c["target"]))]
+		v.add_child(_label(pr, 20, U.MUT))
+		var rw := _cost_row(c["reward"], true)
+		rw.add_child(_label("+%s xp" % U.fmt(float(c["xp"])), 22, U.GOLD))
+		v.add_child(rw)
+		h.add_child(v)
+		var idx: int = i
+		var bv := VBoxContainer.new()
+		bv.add_child(_btn("Claim", func():
+			var got := Game.claim_contract(idx)
+			if got.is_empty():
+				return
+			Sfx.play("win")
+			var k: String = got["reward"].keys()[0]
+			Game.toast.emit("Contract done: +%s %s" % [U.fmt(got["reward"][k]), Game.res_info(k)["name"].to_lower()], U.GOLD)
+			if not got["art"].is_empty():
+				_art_toast(got["art"]), true, done))
+		if not done:
+			bv.add_child(_btn("Swap", func():
+				if Game.reroll_contract(idx):
+					Sfx.play("ui"), false, not bool(Game.s.get("rerolled", false))))
+		h.add_child(bv)
+
+	# Artifacts.
+	_section(vb, "Artifacts", "Bosses drop artifacts: always the first time you beat one, and often after. A duplicate adds a star, and each star repeats the effect. Found %d of %d." % [Game.s["arts"].size(), D.ARTIFACTS.size()])
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 10)
+	vb.add_child(grid)
+	for rar in ["legendary", "epic", "rare", "common"]:
+		for a in D.ARTIFACTS:
+			if a["r"] != rar:
+				continue
+			var st := Game.art_stars(a["id"])
+			var col := Color(D.RARITY[rar]["c"])
+			var p := PanelContainer.new()
+			p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			p.add_theme_stylebox_override("panel", U.glass(24, 14, 0.82, Color(col, 0.5) if st > 0 else U.LINE))
+			var v := VBoxContainer.new()
+			v.add_theme_constant_override("separation", 2)
+			p.add_child(v)
+			var top := HBoxContainer.new()
+			top.add_theme_constant_override("separation", 8)
+			top.add_child(_tile(a["i"] if st > 0 else "lock", col if st > 0 else U.DIM, 58))
+			var nv := VBoxContainer.new()
+			nv.add_theme_constant_override("separation", -2)
+			nv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			var nm := _label(a["n"] if st > 0 else "Unknown", 22, col if st > 0 else U.DIM, true)
+			nm.add_theme_font_override("font", U.font("bold"))
+			nv.add_child(nm)
+			var stars := st
+			nv.add_child(_icon(func(ci):
+				for j in D.ART_STARS:
+					U.draw_icon(ci, "star", Vector2(10 + j * 22, 11), 18, U.GOLD if j < stars else Color(1, 1, 1, 0.14)), 22))
+			top.add_child(nv)
+			v.add_child(top)
+			v.add_child(_label(a["d"] if st > 0 else D.RARITY[rar]["n"], 19, U.MUT, true))
+			grid.add_child(p)
+
+
+func _art_toast(got: Dictionary) -> void:
+	var a := Game.artifact(got["id"])
+	var col := Color(D.RARITY[a["r"]]["c"])
+	if not got["melt"].is_empty():
+		Game.toast.emit("%s was already perfect, so it melted into resources" % a["n"], col)
+	elif got["new"]:
+		Game.toast.emit("New artifact: %s" % a["n"], col)
+	else:
+		Game.toast.emit("%s: %d of %d stars" % [a["n"], int(got["stars"]), D.ART_STARS], col)
+
+
 # ---- settings ----
 
 func _build_settings(vb: VBoxContainer) -> void:
@@ -603,7 +738,7 @@ func _build_settings(vb: VBoxContainer) -> void:
 		replay.emit("intro"))
 	wipe.add_theme_color_override("font_color", U.BAD)
 	vb.add_child(wipe)
-	vb.add_child(_label("Deepdrill 1.0  ·  Made with Godot Engine", 20, U.MUT))
+	vb.add_child(_label("Deepdrill 1.2  ·  Made with Godot Engine", 20, U.MUT))
 
 
 # ---------------- descend + nav ----------------
@@ -684,14 +819,17 @@ func _draw_biome_card(ci: Control) -> void:
 		fs -= 2
 	ci.draw_string(fd, Vector2(114, 52), title, HORIZONTAL_ALIGNMENT_LEFT, ci.size.x - 124, fs, acc)
 	var sub := "Layer %d  ·  %d unlocked" % [b + 1, int(Game.s["biomes"])]
-	if b == 8:
+	if b == D.ABYSS:
 		sub = "Deepest depth: %d" % int(Game.s["abyss"])
+	elif b >= D.ACT2:
+		sub = "Act II  ·  layer %d  ·  %d unlocked" % [b + 1, int(Game.s["biomes"])]
 	ci.draw_string(fb, Vector2(114, 86), sub, HORIZONTAL_ALIGNMENT_LEFT, ci.size.x - 124, 21, U.MUT)
 	# Page dots: which layers are open.
 	var n := int(Game.s["biomes"])
 	var dx := 114.0
-	for i in (mini(n, 9) if n > 1 else 0):
-		ci.draw_circle(Vector2(dx + i * 16.0, 104), 4.0 if i == b else 3.0, acc if i == b else Color(1, 1, 1, 0.22))
+	var step := minf(16.0, (ci.size.x - dx - 16.0) / maxf(1.0, n))
+	for i in (n if n > 1 else 0):
+		ci.draw_circle(Vector2(dx + i * step, 104), 4.0 if i == b else 3.0, acc if i == b else Color(1, 1, 1, 0.22))
 
 
 func _build_nav() -> Control:
@@ -703,10 +841,10 @@ func _build_nav() -> Control:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 4)
 	bar.add_child(h)
-	var items := [["tree", "Upgrades", "network"], ["forge", "Forge", "anvil"], ["reactor", "Reactor", "atom"], ["journal", "Journal", "book-open"], ["settings", "Settings", "settings"]]
+	var items := [["tree", "Upgrades", "network"], ["forge", "Forge", "anvil"], ["vault", "Vault", "gem"], ["reactor", "Reactor", "atom"], ["journal", "Journal", "book-open"], ["settings", "Settings", "settings"]]
 	for it in items:
 		var id: String = it[0]
-		if (id == "forge" and not Game.forge_open()) or (id == "reactor" and not Game.reactor_open()):
+		if (id == "forge" and not Game.forge_open()) or (id == "reactor" and not Game.reactor_open()) or (id == "vault" and not Game.vault_open()):
 			continue
 		var lab: String = it[1]
 		var g: String = it[2]
@@ -723,7 +861,9 @@ func _build_nav() -> Control:
 			U.text_c(ci, U.font("semi"), lab, Vector2(ci.size.x / 2.0, 66), 18, col)
 			if id == "reactor" and Game.echo_gain() >= 1.0:
 				ci.draw_circle(Vector2(ci.size.x / 2.0 + 20, 14), 6, Game.res_col("echo"))
-			elif (id == "forge" or id == "reactor") and not Game.seen("tab_" + id):
+			elif id == "vault" and Game.contracts_ready() > 0:
+				ci.draw_circle(Vector2(ci.size.x / 2.0 + 20, 14), 7, U.GOLD)
+			elif (id == "forge" or id == "reactor" or id == "vault") and not Game.seen("tab_" + id):
 				ci.draw_circle(Vector2(ci.size.x / 2.0 + 20, 14), 6, U.AC)
 		c.on_tap = func():
 			Sfx.play("ui")

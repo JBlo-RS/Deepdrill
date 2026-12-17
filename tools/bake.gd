@@ -87,7 +87,7 @@ func _light(at: Vector3, col: Color, e: float, shadow: bool) -> DirectionalLight
 
 func shot(node: Node3D, path: String, px: int, size: float = 2.6, top: bool = false) -> void:
 	var name := path.get_file()
-	if only != "" and not name.begins_with(only):
+	if only != "" and not Array(only.split(",")).any(func(o): return name.begins_with(o)):
 		node.free()
 		return
 	vp.size = Vector2i(px, px)
@@ -428,6 +428,120 @@ func model(kind: String, v: int) -> Node3D:
 			R.add_child(mi(rock_mesh(s, 2, 0.06, Vector3(1, 0.45, 0.8), 0.85), rock_mat("9aa0ad", "5a606e", "ffffff", 0.0, 0.0, 0.85, 0.0, 0.35, 4.0)))
 			for p in [Vector3(-0.55, 0.38, -0.4), Vector3(0.55, 0.38, -0.4), Vector3(-0.55, 0.38, 0.4), Vector3(0.55, 0.38, 0.4)]:
 				R.add_child(mi(SphereMesh.new(), std("d8dde6", 0.95, 0.2), p, Vector3.UP, Vector3.ONE * 0.16))
+		# ---- Act II ----
+		"starrock":
+			R.add_child(mi(rock_mesh(s, 2, 0.28, Vector3(1, 0.75, 0.95)), rock_mat("2c2f52", "15172e", "b8c4ff", 0.35, 1.6, 0.0, 0.0, 0.6)))
+			for i in 6:
+				var p := surface_pt(0.3) * 0.86
+				R.add_child(mi(SphereMesh.new(), std("ffffff", 0.0, 0.2, "c8d4ff", 5.0), p, Vector3.UP, Vector3.ONE * rng.randf_range(0.07, 0.13)))
+		"nebula":
+			R.add_child(mi(rock_mesh(s, 2, 0.16, Vector3(0.95, 0.85, 0.95)), gem_mat("8a6cff", "2a1a6a", 0.9, 0.1, 0.2)))
+			R.add_child(mi(torus(0.85, 1.0), gem_mat("ff9ae8", "6a1a6a", 1.2, 0.1, 0.0), Vector3.ZERO, Vector3(0.3, 1, 0.6)))
+		"comet":
+			R.add_child(mi(rock_mesh(s, 2, 0.22, Vector3(0.8, 0.75, 0.8)), gem_mat("cfe6ff", "3a5aa0", 0.8, 0.08, 0.1), Vector3(0.25, 0.1, 0.1)))
+			for i in 4:
+				R.add_child(mi(prism(5, 0.22 - i * 0.04, 0.9, 0.3, 0.02), gem_mat("e8f4ff", "6a8ac8", 1.4, 0.1, 0.0), Vector3(-0.2, 0, 0), Vector3(-1, rng.randf_range(-0.25, 0.25), rng.randf_range(-0.2, 0.2))))
+		"cog":
+			var brass := std("d4a63a", 1.0, 0.3)
+			R.add_child(mi(cyl(0.72, 0.72, 0.42, 40), brass, Vector3.ZERO, Vector3(0, 1, 0.9)))
+			for i in 10:
+				var a := TAU * i / 10.0
+				var dir := Vector3(cos(a), sin(a) * 0.74, sin(a) * -0.67)
+				R.add_child(mi(BoxMesh.new(), brass, dir * 0.82, dir, Vector3(0.22, 0.3, 0.38)))
+			R.add_child(mi(cyl(0.22, 0.22, 0.5, 24), std("3a3228", 0.9, 0.4), Vector3.ZERO, Vector3(0, 1, 0.9)))
+		"piston":
+			R.add_child(mi(cyl(0.48, 0.52, 0.9, 32), std("8a7a5a", 0.95, 0.35), Vector3(0, -0.25, 0)))
+			R.add_child(mi(cyl(0.26, 0.26, 0.9, 24), std("e0e4ea", 1.0, 0.15), Vector3(0, 0.45, 0)))
+			R.add_child(mi(cyl(0.42, 0.42, 0.18, 32), std("d4a63a", 1.0, 0.3), Vector3(0, 0.9, 0)))
+			for y in [-0.55, -0.25, 0.05]:
+				R.add_child(mi(torus(0.5, 0.58), std("d4a63a", 1.0, 0.3), Vector3(0, y, 0)))
+		"spring":
+			for i in 7:
+				R.add_child(mi(torus(0.42, 0.55), std("e0b040", 1.0, 0.25), Vector3(0, -0.6 + i * 0.2, 0), Vector3(0.12 * (1 if i % 2 == 0 else -1), 1, 0)))
+			R.add_child(mi(SphereMesh.new(), std("fff2b0", 0.0, 0.2, "ffd870", 3.0), Vector3.ZERO, Vector3.UP, Vector3.ONE * 0.35))
+		"voidpod":
+			R.add_child(mi(rock_mesh(s, 2, 0.08, Vector3(0.75, 1.0, 0.75)), rock_mat("2a0a3a", "10041a", "ff6ad5", 0.8, 2.0, 0.0, 0.0, 0.3)))
+			for i in 5:
+				var a := TAU * i / 5.0
+				var dir := Vector3(cos(a) * 0.6, -0.4, sin(a) * 0.6)
+				R.add_child(mi(prism(5, 0.12, 0.6, 0.15, 0.06), rock_mat("3a1a4a", "1a0a2a"), dir * 0.6, Vector3(cos(a), 0.3, sin(a))))
+		"blossom":
+			R.add_child(mi(SphereMesh.new(), std("ffe0f6", 0.0, 0.3, "ffa8ee", 2.5), Vector3(0, 0.2, 0), Vector3.UP, Vector3.ONE * 0.6))
+			for i in 7:
+				var a := TAU * i / 7.0
+				var dir := Vector3(cos(a), 0.35, sin(a))
+				R.add_child(mi(SphereMesh.new(), gem_mat("ff8ae0", "8a2a7a", 0.6, 0.2, 0.0), dir * 0.62 + Vector3(0, 0.05, 0), dir, Vector3(0.36, 0.12, 0.6)))
+		"petal":
+			R.add_child(mi(SphereMesh.new(), gem_mat("ffb0ee", "c04aa0", 0.8, 0.2, 0.0), Vector3.ZERO, Vector3(0.3, 1, 0.2), Vector3(0.7, 0.3, 1.1)))
+		"thorn":
+			R.add_child(mi(rock_mesh(s, 1, 0.2, Vector3(0.6, 0.55, 0.6)), rock_mat("4a1a3a", "200a1a", "ff6ad5", 0.4, 1.0)))
+			for i in 9:
+				var dir := surface_pt(-0.2)
+				R.add_child(mi(prism(4, 0.09, 0.55, 0.35, 0.02), std("2a0a20", 0.3, 0.5, "ff3ab0", 0.4), dir * 0.45, dir))
+		"stormglass":
+			R.add_child(mi(rock_mesh(s, 1, 0.3, Vector3(0.9, 0.85, 0.9)), rock_mat("1a2a4a", "0a1226", "6ac8ff", 0.7, 2.2, 0.0, 0.0, 0.3, 2.0)))
+		"coral":
+			R.add_child(mi(rock_mesh(s, 1, 0.25, Vector3(0.9, 0.35, 0.85)), rock_mat("2a4a6a", "14243a"), Vector3(0, -0.55, 0)))
+			for i in 7:
+				var dir := Vector3(rng.randf_range(-0.6, 0.6), 1, rng.randf_range(-0.6, 0.6))
+				R.add_child(mi(cyl(0.05, 0.11, rng.randf_range(0.7, 1.2), 10), std("4aa8ff", 0.2, 0.4, "4aa8ff", 1.2), Vector3(rng.randf_range(-0.35, 0.35), -0.1, rng.randf_range(-0.35, 0.35)), dir))
+		"eel":
+			for i in 6:
+				var t := i / 5.0
+				R.add_child(mi(SphereMesh.new(), gem_mat("6ac8ff", "14407a", 0.7 + t * 0.6, 0.15, 0.3), Vector3(-0.8 + t * 1.6, sin(t * 6.0) * 0.25, 0), Vector3.UP, Vector3.ONE * (0.32 + 0.22 * sin(t * PI))))
+			eye(R, "e8ff6a", Vector3(0.8, 0.15, 0.15), 0.12)
+		"fossil":
+			R.add_child(mi(rock_mesh(s, 2, 0.1, Vector3(1, 0.7, 0.9)), rock_mat("a89a80", "6a5e4a", "f4ead4", 0.5, 0.3, 0.0, 0.0, 0.9, 3.2)))
+			for i in 4:
+				R.add_child(mi(torus(0.3 + i * 0.12, 0.36 + i * 0.12), std("f4ead4", 0.0, 0.7), Vector3(0, 0.62 - i * 0.03, 0), Vector3(0, 1, 0.3)))
+		"skull":
+			var bone := std("efe6d2", 0.0, 0.65)
+			R.add_child(mi(SphereMesh.new(), bone, Vector3(0, 0.15, 0), Vector3.UP, Vector3(1.6, 1.4, 1.5)))
+			R.add_child(mi(BoxMesh.new(), bone, Vector3(0, -0.5, 0.25), Vector3.UP, Vector3(0.9, 0.4, 0.7)))
+			for x in [-0.3, 0.3]:
+				R.add_child(mi(SphereMesh.new(), std("1a120a", 0.0, 0.9, "ff7a3a", 1.5), Vector3(x, 0.15, 0.68), Vector3.UP, Vector3.ONE * 0.38))
+		"amber":
+			R.add_child(mi(rock_mesh(s, 2, 0.12, Vector3(1, 0.85, 0.9)), gem_mat("ffb84a", "8a4a0a", 0.7, 0.06, 0.1)))
+			R.add_child(mi(prism(6, 0.08, 0.6, 0.0, 0.08), std("3a2a1a", 0.0, 0.8), Vector3(0, -0.3, 0), Vector3(0.4, 1, 0.2)))
+		"bonelet":
+			R.add_child(mi(cyl(0.12, 0.12, 1.2, 10), std("efe6d2", 0.0, 0.6), Vector3.ZERO, Vector3(1, 0.4, 0)))
+			for x in [-0.6, 0.6]:
+				R.add_child(mi(SphereMesh.new(), std("efe6d2", 0.0, 0.6), Vector3(x, x * 0.4, 0), Vector3.UP, Vector3.ONE * 0.42))
+		"prismshard":
+			R.add_child(mi(rock_mesh(s, 1, 0.25, Vector3(0.8, 0.4, 0.75)), rock_mat("2a3a3a", "141c1c", "aaffd6", 0.3, 0.8), Vector3(0, -0.45, 0)))
+			R.add_child(mi(prism(3, 0.42, 1.0, 0.45, 0.3), gem_mat("caffea", "1a8a6a", 0.8, 0.04, 0.4), Vector3(0, -0.4, 0.1), Vector3(0.2, 1, 0.6)))
+			crystals(R, gem_mat("ffd0ff", "8a3aa0", 0.7, 0.04, 0.4), 4, Vector3(0, -0.4, 0), 0.9, 0.5, 0.9, 0.14, 0.22, 3, 0.7)
+		"mirror":
+			R.add_child(mi(cyl(0.85, 0.85, 0.16, 6), std("eefaf6", 1.0, 0.04), Vector3.ZERO, Vector3(0, 1, 0.9)))
+			R.add_child(mi(torus(0.82, 0.95), std("aaffd6", 0.6, 0.2, "aaffd6", 1.2), Vector3.ZERO, Vector3(0, 1, 0.9)))
+		"lens":
+			R.add_child(mi(SphereMesh.new(), gem_mat("e8fff8", "6ac8b0", 0.5, 0.02, 0.1), Vector3.ZERO, Vector3(0, 1, 0.9), Vector3(1.7, 0.5, 1.7)))
+			R.add_child(mi(torus(0.8, 0.92), std("d4a63a", 1.0, 0.25), Vector3.ZERO, Vector3(0, 1, 0.9)))
+		"darkstone":
+			R.add_child(mi(rock_mesh(s, 2, 0.3, Vector3(1, 0.75, 0.95)), rock_mat("1a1628", "08060e", "8a6cff", 0.4, 1.4, 0.3, 0.0, 0.4)))
+		"gravorb":
+			R.add_child(mi(SphereMesh.new(), std("0a0812", 0.6, 0.15), Vector3.ZERO, Vector3.UP, Vector3.ONE * 1.3))
+			R.add_child(mi(torus(0.85, 1.0), std("b8a0ff", 0.2, 0.3, "8a6cff", 3.0), Vector3.ZERO, Vector3(0.4, 1, 0.5)))
+		"pulsar":
+			R.add_child(mi(SphereMesh.new(), std("ffffff", 0.0, 0.2, "c0b0ff", 5.0), Vector3.ZERO, Vector3.UP, Vector3.ONE * 0.8))
+			for d in [Vector3(0.3, 1, 0.2), Vector3(-0.3, -1, -0.2)]:
+				R.add_child(mi(prism(6, 0.18, 0.9, 0.2, 0.02), gem_mat("d0c8ff", "4a3aa0", 1.4, 0.05, 0.0), d * 0.3, d))
+			R.add_child(mi(torus(0.6, 0.7), std("8a6cff", 0.5, 0.3, "8a6cff", 2.0), Vector3.ZERO, Vector3(1, 0.3, 0.5)))
+		"kindlestone":
+			R.add_child(mi(rock_mesh(s, 2, 0.26, Vector3(1, 0.75, 0.95)), rock_mat("3a2a1a", "1a120a", "fff6c8", 0.6, 2.4, 0.0, 0.5, 0.6)))
+		"slag":
+			R.add_child(mi(rock_mesh(s, 2, 0.4, Vector3(1, 0.6, 0.95)), rock_mat("3a2a1a", "1a120a", "ff8a3a", 0.25, 0.8, 0.5, 0.0, 0.6, 3.4)))
+		"aethercore":
+			R.add_child(mi(rock_mesh(s, 1, 0.25, Vector3(0.75, 0.38, 0.7)), rock_mat("3a2a1a", "1a120a"), Vector3(0, -0.5, 0)))
+			R.add_child(mi(SphereMesh.new(), std("ffffff", 0.0, 0.2, "fff2b0", 6.0), Vector3(0, 0.2, 0), Vector3.UP, Vector3.ONE * 0.75))
+			R.add_child(mi(torus(0.55, 0.65), std("fff6c8", 1.0, 0.2), Vector3(0, 0.2, 0), Vector3(0.6, 1, 0.3)))
+			R.add_child(mi(torus(0.7, 0.78), std("fff6c8", 1.0, 0.2), Vector3(0, 0.2, 0), Vector3(-0.5, 1, 0.6)))
+		"jackpot":
+			var gold := std("ffd24a", 1.0, 0.18, "ffb020", 0.4)
+			for i in 7:
+				var p := Vector3(rng.randf_range(-0.5, 0.5), -0.5 + i * 0.13, rng.randf_range(-0.3, 0.3))
+				R.add_child(mi(cyl(0.38, 0.38, 0.1, 32), gold, p, Vector3(rng.randf_range(-0.3, 0.3), 1, rng.randf_range(-0.3, 0.3))))
+			R.add_child(mi(prism(8, 0.3, 0.5, 0.35, 0.25), gem_mat("fff6c8", "e0a020", 1.4, 0.04, 0.5), Vector3(0, 0.45, 0.1)))
 		"chunk":
 			R.add_child(mi(rock_mesh(s, 1, 0.4, Vector3(1, 0.7, 0.85)), rock_mat("e6e6e6", "a8a8a8", "000000", 0.0, 0.0, 0.0, 0.0, 0.7)))
 	return R
@@ -497,6 +611,77 @@ func boss(kind: String) -> Node3D:
 				var dir := surface_pt(0.1)
 				R.add_child(mi(prism(5, 0.1, 0.3, 0.25, 0.08), gm, dir * 0.7, dir))
 			R.add_child(mi(SphereMesh.new(), std("ffd0dc", 0.0, 0.3, "ff6a8a", 4.0), Vector3(0, 0.55, 0.2), Vector3.UP, Vector3.ONE * 0.5))
+		"constellation":
+			R.add_child(mi(SphereMesh.new(), std("ffffff", 0.0, 0.2, "b8c4ff", 4.0), Vector3.ZERO, Vector3.UP, Vector3.ONE * 0.8))
+			R.add_child(mi(rock_mesh(s, 2, 0.1, Vector3(0.75, 0.7, 0.75)), gem_mat("4a5aa0", "10142e", 0.7, 0.08, 0.4)))
+			for i in 7:
+				var a := TAU * i / 7.0
+				var p := Vector3(cos(a) * 0.95, rng.randf_range(-0.3, 0.4), sin(a) * 0.95)
+				R.add_child(mi(prism(4, 0.1, 0.25, 0.2, 0.02), std("ffffff", 0.0, 0.2, "e0e8ff", 5.0), p, p))
+				R.add_child(mi(cyl(0.015, 0.015, 0.95, 6), std("b8c4ff", 0.0, 0.3, "b8c4ff", 2.0), p * 0.5, p))
+			eye(R, "ffffff", Vector3(0, 0.6, 0.22), 0.2)
+		"titan":
+			var brass := std("d4a63a", 1.0, 0.28)
+			R.add_child(mi(SphereMesh.new(), std("3a3228", 0.9, 0.3), Vector3.ZERO, Vector3.UP, Vector3.ONE * 1.4))
+			for i in 8:
+				var a := TAU * i / 8.0
+				var dir := Vector3(cos(a), 0.2, sin(a))
+				R.add_child(mi(BoxMesh.new(), brass, dir * 0.72, dir, Vector3(0.5, 0.18, 0.55)))
+			R.add_child(mi(torus(0.78, 0.95), brass, Vector3(0, 0.1, 0)))
+			for i in 12:
+				var a := TAU * i / 12.0
+				R.add_child(mi(BoxMesh.new(), brass, Vector3(cos(a) * 0.98, 0.1, sin(a) * 0.98), Vector3(cos(a), 0, sin(a)), Vector3(0.12, 0.16, 0.12)))
+			eye(R, "ffd870", Vector3(0, 0.62, 0.2), 0.22)
+		"thornmother":
+			R.add_child(mi(rock_mesh(s, 2, 0.12, Vector3(0.8, 0.75, 0.8)), rock_mat("5a1a4a", "200a1a", "ff6ad5", 0.6, 1.4, 0.0, 0.0, 0.5)))
+			for i in 9:
+				var a := TAU * i / 9.0
+				var dir := Vector3(cos(a), 0.3, sin(a))
+				R.add_child(mi(SphereMesh.new(), gem_mat("ff8ae0", "8a2a7a", 0.6, 0.2, 0.0), dir * 0.8, dir, Vector3(0.4, 0.14, 0.7)))
+			for i in 12:
+				var dir := surface_pt(0.0)
+				R.add_child(mi(prism(4, 0.07, 0.45, 0.3, 0.02), std("2a0a20", 0.3, 0.5, "ff3ab0", 0.5), dir * 0.6, dir))
+			eye(R, "ffd0f6", Vector3(0, 0.6, 0.2), 0.2)
+		"leviathan":
+			for i in 7:
+				var t := i / 6.0
+				var a := t * PI * 1.4
+				R.add_child(mi(SphereMesh.new(), gem_mat("4aa8ff", "0a2a5a", 0.6 + t * 0.4, 0.12, 0.4), Vector3(cos(a) * 0.7, -0.3 + t * 0.6, sin(a) * 0.5), Vector3.UP, Vector3.ONE * (0.75 - t * 0.35)))
+			for i in 5:
+				var a := TAU * i / 5.0
+				R.add_child(mi(prism(3, 0.1, 0.4, 0.2, 0.02), std("e8f4ff", 0.5, 0.2, "9fd6ff", 2.0), Vector3(0.5 + cos(a) * 0.2, 0.25, sin(a) * 0.2), Vector3(cos(a), 1, sin(a))))
+			eye(R, "e8ff6a", Vector3(0.6, 0.35, 0.3), 0.18)
+		"ossuary":
+			var bone := std("efe6d2", 0.0, 0.6)
+			R.add_child(mi(SphereMesh.new(), bone, Vector3(0, 0.1, 0), Vector3.UP, Vector3(1.6, 1.4, 1.5)))
+			for i in 8:
+				var a := PI * 0.1 + PI * 0.8 * i / 7.0
+				R.add_child(mi(torus(0.85, 0.93), bone, Vector3(0, -0.35, 0), Vector3(cos(a), 0, sin(a)), Vector3(1, 1, 0.5)))
+			for x in [-0.28, 0.28]:
+				R.add_child(mi(SphereMesh.new(), std("1a120a", 0.0, 0.9, "6ff7e8", 3.0), Vector3(x, 0.2, 0.64), Vector3.UP, Vector3.ONE * 0.34))
+		"archon":
+			R.add_child(mi(prism(4, 0.5, 1.2, 0.6, 0.35), gem_mat("caffea", "1a6a5a", 0.9, 0.03, 0.5), Vector3(0, -0.7, 0)))
+			for i in 6:
+				var a := TAU * i / 6.0
+				R.add_child(mi(cyl(0.3, 0.3, 0.06, 6), std("eefaf6", 1.0, 0.04), Vector3(cos(a) * 0.95, 0.1, sin(a) * 0.95), Vector3(cos(a), 0.2, sin(a))))
+			R.add_child(mi(torus(0.95, 1.02), std("aaffd6", 0.6, 0.2, "aaffd6", 2.0), Vector3(0, 0.1, 0)))
+			eye(R, "ffffff", Vector3(0, 0.4, 0.3), 0.2)
+		"singularity":
+			R.add_child(mi(SphereMesh.new(), std("020104", 0.2, 0.05), Vector3.ZERO, Vector3.UP, Vector3.ONE * 1.1))
+			R.add_child(mi(torus(0.62, 1.05), gem_mat("b8a0ff", "3a1a8a", 1.6, 0.05, 0.3), Vector3.ZERO, Vector3(0, 1, 0.35), Vector3(1, 0.25, 1)))
+			R.add_child(mi(torus(0.58, 0.66), std("ffffff", 0.0, 0.2, "e0d0ff", 5.0), Vector3.ZERO, Vector3(0, 0.4, 1)))
+			for i in 10:
+				var dir := surface_pt(-0.3)
+				R.add_child(mi(rock_mesh(s + i, 1, 0.3, Vector3.ONE * 0.13), rock_mat("1a1628", "08060e", "8a6cff", 0.4, 1.4), dir * rng.randf_range(0.8, 1.0)))
+		"firstkindler":
+			R.add_child(mi(rock_mesh(s, 2, 0.14, Vector3(0.82, 0.8, 0.82)), rock_mat("3a2a1a", "120a04", "fff6c8", 1.0, 2.6, 0.4, 0.6, 0.5, 2.4)))
+			for i in 3:
+				R.add_child(mi(torus(0.85 + i * 0.07, 0.92 + i * 0.07), std("fff6c8", 1.0, 0.18, "ffd870", 0.8), Vector3.ZERO, Vector3(sin(i * 2.1), 1, cos(i * 2.1) * 0.8)))
+			for i in 8:
+				var a := TAU * i / 8.0
+				var dir := Vector3(cos(a), 0.6, sin(a))
+				R.add_child(mi(prism(5, 0.09, 0.4, 0.3, 0.04), std("ffffff", 0.0, 0.2, "fff2b0", 4.0), dir * 0.72, dir))
+			eye(R, "ffffff", Vector3(0, 0.62, 0.22), 0.24)
 		"abyss":
 			R.add_child(mi(rock_mesh(s, 2, 0.22, Vector3(0.85, 0.75, 0.85)), rock_mat("26264a", "0c0c18", "7f7fff", 0.55, 1.2, 0.4, 0.0, 0.25)))
 			var gm := gem_mat("a8a8ff", "1a1a40", 0.8, 0.05, 0.5)
@@ -533,6 +718,43 @@ func icon(id: String) -> Node3D:
 			R.add_child(mi(SphereMesh.new(), std("fff2c8", 0.0, 0.3, "ffe9a8", 3.0), Vector3(0, 0.2, 0.2), Vector3.UP, Vector3.ONE * 0.6))
 		"heart":
 			R.add_child(mi(rock_mesh(s, 0, 0.0, Vector3(0.85, 1.15, 0.85)), gem_mat("ff7a96", "a0102e", 0.7, 0.05, 0.3), Vector3.ZERO, Vector3(0, 1, 0.6)))
+		"stardust":
+			R.add_child(mi(rock_mesh(s, 2, 0.12, Vector3.ONE * 0.9), gem_mat("b8c4ff", "2a3470", 0.8, 0.06, 0.3)))
+			for i in 7:
+				var p := surface_pt(0.2) * 0.8
+				R.add_child(mi(prism(4, 0.12, 0.15, 0.3, 0.02), std("ffffff", 0.0, 0.2, "e0e8ff", 4.0), p, p))
+		"brass":
+			var brass := std("e0b040", 1.0, 0.25)
+			R.add_child(mi(cyl(0.7, 0.7, 0.3, 40), brass, Vector3.ZERO, Vector3(0, 1, 0.9)))
+			for i in 8:
+				var a := TAU * i / 8.0
+				var dir := Vector3(cos(a), sin(a) * 0.74, sin(a) * -0.67)
+				R.add_child(mi(BoxMesh.new(), brass, dir * 0.8, dir, Vector3(0.24, 0.3, 0.28)))
+			R.add_child(mi(cyl(0.2, 0.2, 0.4, 24), std("3a3228", 0.9, 0.4), Vector3.ZERO, Vector3(0, 1, 0.9)))
+		"bloom":
+			R.add_child(mi(SphereMesh.new(), std("fff0fa", 0.0, 0.3, "ffa8ee", 3.0), Vector3.ZERO, Vector3.UP, Vector3.ONE * 0.55))
+			for i in 6:
+				var a := TAU * i / 6.0
+				var dir := Vector3(cos(a), sin(a), 0.2)
+				R.add_child(mi(SphereMesh.new(), gem_mat("ff6ad5", "8a1a7a", 0.7, 0.2, 0.0), dir * 0.6, dir, Vector3(0.4, 0.75, 0.16)))
+		"volt":
+			R.add_child(mi(SphereMesh.new(), gem_mat("4aa8ff", "0a2a6a", 1.0, 0.05, 0.3), Vector3.ZERO, Vector3.UP, Vector3.ONE * 1.5))
+			var bolt := std("ffffff", 0.0, 0.2, "bfe6ff", 3.0)
+			R.add_child(mi(BoxMesh.new(), bolt, Vector3(0.1, 0.3, 0.75), Vector3(0.45, 1, 0), Vector3(0.2, 0.7, 0.1)))
+			R.add_child(mi(BoxMesh.new(), bolt, Vector3(-0.1, -0.3, 0.75), Vector3(0.45, 1, 0), Vector3(0.2, 0.7, 0.1)))
+			R.add_child(mi(BoxMesh.new(), bolt, Vector3(0, 0, 0.75), Vector3(1, 0.2, 0), Vector3(0.18, 0.5, 0.1)))
+		"fossil":
+			for i in 5:
+				R.add_child(mi(torus(0.12 + i * 0.16, 0.22 + i * 0.16), std("f4ead4", 0.0, 0.6), Vector3(i * 0.03, 0, 0), Vector3(0, 1, 0.9)))
+		"prism":
+			R.add_child(mi(prism(3, 0.75, 0.9, 0.5, 0.5), gem_mat("caffea", "1a8a6a", 0.6, 0.03, 0.5), Vector3(0, -0.6, 0), Vector3(0.15, 1, 0.25)))
+		"grav":
+			R.add_child(mi(SphereMesh.new(), std("0a0812", 0.6, 0.12), Vector3.ZERO, Vector3.UP, Vector3.ONE * 1.1))
+			R.add_child(mi(torus(0.75, 0.95), std("c0b0ff", 0.2, 0.3, "8a6cff", 3.0), Vector3.ZERO, Vector3(0.3, 1, 0.6)))
+		"aether":
+			R.add_child(mi(SphereMesh.new(), std("ffffff", 0.0, 0.2, "fff2b0", 6.0), Vector3.ZERO, Vector3.UP, Vector3.ONE * 0.8))
+			R.add_child(mi(torus(0.6, 0.7), std("fff6c8", 1.0, 0.2), Vector3.ZERO, Vector3(0.6, 1, 0.3)))
+			R.add_child(mi(torus(0.75, 0.83), std("fff6c8", 1.0, 0.2), Vector3.ZERO, Vector3(-0.5, 1, 0.6)))
 		"echo":
 			R.add_child(mi(torus(0.7, 0.95), gem_mat("9ffff4", "1a8a80", 1.0, 0.05, 0.5), Vector3.ZERO, Vector3(0, 1, 0.9)))
 			R.add_child(mi(SphereMesh.new(), std("e8fffc", 0.0, 0.2, "6ff7e8", 4.0), Vector3.ZERO, Vector3.UP, Vector3.ONE * 0.6))
@@ -571,15 +793,18 @@ func drone() -> Node3D:
 
 func _bake_all() -> void:
 	var kinds := ["stone", "copper", "iron", "magnetite", "quartz", "crystal", "geode", "basalt", "ember", "magma", "ice", "frost",
-		"glacite", "mycel", "spore", "puffball", "sporeling", "masonry", "relic", "statue", "heartstone", "vein"]
+		"glacite", "mycel", "spore", "puffball", "sporeling", "masonry", "relic", "statue", "heartstone", "vein",
+		"starrock", "nebula", "comet", "cog", "piston", "spring", "voidpod", "blossom", "thorn", "stormglass", "coral", "eel",
+		"fossil", "skull", "amber", "prismshard", "mirror", "lens", "darkstone", "gravorb", "pulsar", "kindlestone", "slag", "aethercore"]
 	for k in kinds:
 		for v in VARIANTS:
 			await shot(model(k, v), "res://art/rocks/%s_%d.png" % [k, v], 192)
-	for k in ["cell", "capsule", "plate", "chunk"]:
+	for k in ["cell", "capsule", "plate", "chunk", "jackpot", "petal", "bonelet"]:
 		await shot(model(k, 0), "res://art/rocks/%s_0.png" % k, 192)
-	for k in ["warden", "colossus", "matriarch", "maw", "glacier", "queen", "sentinel", "heart", "abyss"]:
+	for k in ["warden", "colossus", "matriarch", "maw", "glacier", "queen", "sentinel", "heart", "abyss",
+		"constellation", "titan", "thornmother", "leviathan", "ossuary", "archon", "singularity", "firstkindler"]:
 		await shot(boss(k), "res://art/bosses/%s.png" % k, 384)
-	for k in ["ore", "iron", "crystal", "ember", "frost", "spore", "relic", "heart", "echo"]:
+	for k in ["ore", "iron", "crystal", "ember", "frost", "spore", "relic", "heart", "stardust", "brass", "bloom", "volt", "fossil", "prism", "grav", "aether", "echo"]:
 		await shot(icon(k), "res://art/ui/res_%s.png" % k, 128, 2.9)
 	await shot(drill(), "res://art/ui/drill.png", 256, 2.0, true)
 	await shot(drone(), "res://art/ui/drone.png", 128, 2.0, true)

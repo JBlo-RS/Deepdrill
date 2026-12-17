@@ -2,19 +2,22 @@ extends Node
 ## Save data, economy and stat calculation. Autoloaded as "Game".
 
 const D = preload("res://scripts/data.gd")
+const U = preload("res://scripts/util.gd")
 const SAVE_PATH := "user://save.json"
-const VERSION := 1
+const VERSION := 2
 const BASE := {
 	"dmg": 1.0, "rad": 50.0, "speed": 4.0, "bat": 12.0, "drain": 0.02, "res": 1.0, "spawn": 2.4, "cap": 14.0,
 	"crit": 0.0, "critm": 3.0, "chain": 0.0, "chain_n": 1.0, "cell": 0.0, "cellsec": 2.0, "cellmax": 5.0,
 	"drones": 0.0, "drone_dmg": 50.0, "burn": 0.0, "burn_t": 2.0, "pierce": 0.0, "luck": 0.0, "big": 0.0,
 	"power": 0.0, "pdur": 1.0, "pull": 0.0, "combo": 0.0, "boss": 1.0, "slots": 2.0, "offline": 0.0,
 	"offline_x": 1.0, "bounty": 1.0, "seismic": 1.0, "od_t": 5.0, "ion_n": 8.0, "stasis": 0.0, "refine": 1.0,
+	"jack": 0.6, "art": 0.0, "xp": 1.0,
 }
 
 signal changed
 signal toast(text: String, col: Color)
 signal feat_done(feat: Dictionary)
+signal level_up(level: int)
 
 var s: Dictionary = {}
 var _cache: Dictionary = {}
@@ -49,8 +52,9 @@ func fresh() -> Dictionary:
 		"v": VERSION, "res": res, "life": res.duplicate(), "cycle": res.duplicate(),
 		"up": {}, "mast": {}, "mods": {}, "equip": [], "reso": {}, "feats": [],
 		"biomes": 1, "bosses": {}, "story": [], "abyss": 0, "sel": 0,
+		"arts": {}, "xp": 0.0, "lvl": 0, "contracts": [], "pending": [],
 		"stats": {"rocks": 0, "bosses": 0, "runs": 0, "combo": 0, "powers": 0, "cells": 0, "reforges": 0,
-			"longest": 0.0, "best_rate": 0.0, "time": 0.0, "echoes": 0.0},
+			"longest": 0.0, "best_rate": 0.0, "time": 0.0, "echoes": 0.0, "jackpots": 0, "contracts": 0},
 		"set": {"sfx": true, "music": true, "vib": true, "lift": false, "nums": true, "shake": true},
 		"last": Time.get_unix_time_from_system(),
 	}
@@ -80,8 +84,20 @@ func load_game() -> void:
 				continue
 			else:
 				s[k] = data[k]
+	_migrate()
 	_cache.clear()
 	_apply_offline()
+
+
+## Old saves: version 1 had the Abyss right below the Heart. Act II now sits between
+## them, so a player who had reached the Abyss lands in Act II and hears why.
+func _migrate() -> void:
+	if int(s.get("v", 1)) < 2:
+		if int(s["biomes"]) >= 9 and seen("ending") and not seen("act2"):
+			s["pending"].append("act2")
+		s["v"] = VERSION
+	s["biomes"] = clampi(int(s["biomes"]), 1, D.BIOMES.size())
+	s["sel"] = clampi(int(s["sel"]), 0, int(s["biomes"]) - 1)
 
 
 ## Writes to a temp file first, then swaps it in, keeping the last good save
@@ -183,6 +199,11 @@ func unlocked(biome: int) -> bool:
 ## The Forge appears once Rustveins (layer 2) is reached: that's when the first module unlocks.
 func forge_open() -> bool:
 	return int(s["biomes"]) >= 2 or int(s["stats"]["reforges"]) > 0
+
+
+## The Vault (artifacts, contracts, rig level) opens with the first boss kill.
+func vault_open() -> bool:
+	return int(s["biomes"]) >= 2 or s["arts"].size() > 0
 
 
 func reactor_open() -> bool:
@@ -358,7 +379,7 @@ func echo_score() -> float:
 
 
 func echo_gain() -> float:
-	var base := floorf(sqrt(echo_score() / 20000.0))
+	var base := floorf(pow(echo_score() / 200000.0, 0.3))
 	return floorf(base * (1.0 + 0.2 * rlvl("r_echo")))
 
 
@@ -422,9 +443,12 @@ func stats() -> Dictionary:
 			add_fx.call(md["fx"], modlvl(id))
 	for r in D.RESONANCE:
 		add_fx.call(r["fx"], rlvl(r["id"]))
+	for a in D.ARTIFACTS:
+		add_fx.call(a["fx"], art_stars(a["id"]))
 	var nf := feats_done()
-	pct["res"] = float(pct.get("res", 0.0)) + 3.0 * nf
-	pct["dmg"] = float(pct.get("dmg", 0.0)) + 2.0 * nf
+	var lv := int(s["lvl"])
+	pct["res"] = float(pct.get("res", 0.0)) + 3.0 * nf + D.LVL_RES * lv
+	pct["dmg"] = float(pct.get("dmg", 0.0)) + 2.0 * nf + D.LVL_DMG * lv
 	var out := {}
 	var keys := BASE.keys()
 	for k in flat.keys():
@@ -455,6 +479,15 @@ func feat_value(k: String) -> float:
 		return float(s["biomes"])
 	if k == "abyss":
 		return float(s["abyss"])
+	if k == "arts":
+		return float(s["arts"].size())
+	if k == "art_max":
+		var m := 0
+		for id in s["arts"].keys():
+			m = maxi(m, int(s["arts"][id]))
+		return float(m)
+	if k == "level":
+		return float(s["lvl"])
 	return float(s["stats"].get(k, 0.0))
 
 
@@ -491,6 +524,8 @@ func record_run(r: Dictionary) -> void:
 	st["cells"] = int(st["cells"]) + int(r.get("cells", 0))
 	st["combo"] = max(int(st["combo"]), int(r.get("combo", 0)))
 	st["longest"] = max(float(st["longest"]), float(r.get("time", 0.0)))
+	st["jackpots"] = int(st.get("jackpots", 0)) + int(r.get("jackpots", 0))
+	_progress_contracts(r)
 	# Auto-miner remembers your best ore-equivalent earning rate per second.
 	var t := maxf(10.0, float(r.get("time", 1.0)))
 	var score := 0.0
@@ -499,6 +534,8 @@ func record_run(r: Dictionary) -> void:
 		score += float(loot[k]) * float(res_info(k)["w"])
 	st["best_rate"] = max(float(st["best_rate"]), score / t)
 	s["last_loot"] = loot
+	s["rerolled"] = false
+	ensure_contracts()
 	check_feats()
 	_cache.clear()
 	save_game()
@@ -546,3 +583,225 @@ func _apply_offline() -> void:
 			offline_report[k] = amt
 	offline_report["_secs"] = away
 	save_game()
+
+
+# ---------------- rig level ----------------
+
+func xp_need(l: int = -1) -> float:
+	if l < 0:
+		l = int(s["lvl"])
+	return ceilf(D.XP_BASE * pow(D.XP_GROWTH, l))
+
+
+## Adds experience (scaled by the xp stat). Returns how many levels were gained.
+func add_xp(amt: float) -> int:
+	if amt <= 0.0:
+		return 0
+	s["xp"] = float(s["xp"]) + amt * float(stats()["xp"])
+	var ups := 0
+	while float(s["xp"]) >= xp_need() and ups < 500:
+		s["xp"] = float(s["xp"]) - xp_need()
+		s["lvl"] = int(s["lvl"]) + 1
+		ups += 1
+	if ups > 0:
+		_cache.clear()
+		level_up.emit(int(s["lvl"]))
+		check_feats()
+	return ups
+
+
+# ---------------- artifacts ----------------
+
+func art_stars(id: String) -> int:
+	return int(s["arts"].get(id, 0))
+
+
+func artifact(id: String) -> Dictionary:
+	for a in D.ARTIFACTS:
+		if a["id"] == id:
+			return a
+	return {}
+
+
+## The newest resource you can mine (never Echoes): rewards are paid in it.
+func top_res() -> String:
+	var b := mini(int(s["biomes"]) - 1, D.FINAL)
+	return D.BIOMES[b]["res"]
+
+
+## A reward worth about `secs` seconds of your best digging, in the newest resource.
+func reward_bundle(secs: float) -> Dictionary:
+	var id := top_res()
+	var w := maxf(1.0, float(res_info(id)["w"]))
+	var rate := maxf(1.0, float(s["stats"]["best_rate"]))
+	return {id: maxf(5.0, ceilf(rate * secs / w))}
+
+
+## Rolls one artifact. A duplicate adds a star; one already at 5 stars melts into resources.
+## Returns {"id", "stars", "new", "melt"}.
+func roll_artifact() -> Dictionary:
+	var total := 0.0
+	for k in D.RARITY.keys():
+		total += float(D.RARITY[k]["w"])
+	var pick := randf() * total
+	var rar := "common"
+	for k in D.RARITY.keys():
+		pick -= float(D.RARITY[k]["w"])
+		if pick <= 0.0:
+			rar = k
+			break
+	var pool := []
+	for a in D.ARTIFACTS:
+		if a["r"] == rar:
+			pool.append(a)
+	var a: Dictionary = pool[randi() % pool.size()]
+	var id: String = a["id"]
+	var out := {"id": id, "new": art_stars(id) == 0, "melt": {}}
+	if art_stars(id) >= D.ART_STARS:
+		var tier := ["common", "rare", "epic", "legendary"].find(rar)
+		var bundle := reward_bundle(60.0 * (1.0 + tier * 2.0))
+		for k in bundle.keys():
+			add_res(k, bundle[k])
+		out["melt"] = bundle
+	else:
+		s["arts"][id] = art_stars(id) + 1
+		_cache.clear()
+		check_feats()
+	out["stars"] = art_stars(id)
+	return out
+
+
+# ---------------- contracts ----------------
+
+func _unlocked_rock_types() -> Array:
+	var out := []
+	for i in mini(int(s["biomes"]), D.FINAL + 1):
+		for r in D.BIOMES[i]["rocks"]:
+			if not r[0] in out:
+				out.append(r[0])
+	return out
+
+
+func make_contract() -> Dictionary:
+	var t := float(s["stats"].get("contracts", 0))
+	var st := stats()
+	var opts := []
+	for c in D.CONTRACTS:
+		var k: String = c["k"]
+		if k == "powers" and float(st["power"]) <= 0.0:
+			continue
+		if k == "cells" and float(st["cell"]) <= 0.0:
+			continue
+		if k == "jackpots" and int(s["biomes"]) < 3:
+			continue
+		var taken := false
+		for o in s["contracts"]:
+			if o["k"] == k:
+				taken = true
+		if not taken:
+			opts.append(c)
+	if opts.is_empty():
+		opts = D.CONTRACTS.duplicate()
+	var c: Dictionary = opts[randi() % opts.size()]
+	var k: String = c["k"]
+	var depth := 1.0 + 0.35 * (int(s["biomes"]) - 1)
+	var target := 1.0
+	var what := ""
+	var text := ""
+	match k:
+		"rocks":
+			target = roundf(float(c["base"]) * depth * (1.0 + 0.2 * t) / 10.0) * 10.0
+			text = c["n"] % U.fmt(target)
+		"kind":
+			var kinds := _unlocked_rock_types()
+			what = kinds[randi() % kinds.size()]
+			target = roundf(float(c["base"]) * (1.0 + 0.15 * t) / 5.0) * 5.0
+			text = c["n"] % [U.fmt(target), what.capitalize()]
+		"bosses":
+			target = floorf(float(c["base"]) + t * 0.12)
+			text = c["n"] % U.fmt(target)
+		"combo":
+			target = minf(2000.0, roundf((float(c["base"]) + 8.0 * t) * depth / 5.0) * 5.0)
+			text = c["n"] % U.fmt(target)
+		"powers":
+			target = floorf(float(c["base"]) + t * 0.4)
+			text = c["n"] % U.fmt(target)
+		"res":
+			what = top_res()
+			var w := maxf(1.0, float(res_info(what)["w"]))
+			target = maxf(10.0, ceilf(maxf(1.0, float(s["stats"]["best_rate"])) * 150.0 / w))
+			text = c["n"] % [U.fmt(target), res_info(what)["name"].to_lower()]
+		"jackpots":
+			target = floorf(float(c["base"]) + t * 0.08)
+			text = c["n"] % U.fmt(target)
+		"time":
+			target = minf(300.0, float(c["base"]) + 4.0 * t)
+			text = c["n"] % ("%d seconds" % int(target))
+		"cells":
+			target = floorf(float(c["base"]) + t * 0.5)
+			text = c["n"] % U.fmt(target)
+	return {"k": k, "what": what, "target": target, "prog": 0.0, "text": text, "i": c["i"],
+		"reward": reward_bundle(120.0 * (1.0 + 0.05 * t)), "xp": ceilf(xp_need() * 0.4)}
+
+
+func ensure_contracts() -> void:
+	if not vault_open():
+		return
+	while s["contracts"].size() < 3:
+		s["contracts"].append(make_contract())
+
+
+func _progress_contracts(r: Dictionary) -> void:
+	for c in s["contracts"]:
+		var p := float(c["prog"])
+		match c["k"]:
+			"rocks": p += float(r.get("rocks", 0))
+			"kind": p += float(r.get("kinds", {}).get(c["what"], 0))
+			"bosses": p += float(r.get("bosses", 0))
+			"combo": p = maxf(p, float(r.get("combo", 0)))
+			"powers": p += float(r.get("powers", 0))
+			"res": p += float(r.get("loot", {}).get(c["what"], 0.0))
+			"jackpots": p += float(r.get("jackpots", 0))
+			"time": p = maxf(p, float(r.get("time", 0.0)))
+			"cells": p += float(r.get("cells", 0))
+		c["prog"] = minf(p, float(c["target"]))
+
+
+func contracts_ready() -> int:
+	var n := 0
+	for c in s["contracts"]:
+		if float(c["prog"]) >= float(c["target"]):
+			n += 1
+	return n
+
+
+## Pays out a finished contract and posts a new one. 1 in 4 also rolls an artifact.
+func claim_contract(i: int) -> Dictionary:
+	if i < 0 or i >= s["contracts"].size():
+		return {}
+	var c: Dictionary = s["contracts"][i]
+	if float(c["prog"]) < float(c["target"]):
+		return {}
+	for k in c["reward"].keys():
+		add_res(k, float(c["reward"][k]))
+	s["stats"]["contracts"] = int(s["stats"].get("contracts", 0)) + 1
+	var out := {"reward": c["reward"], "art": {}}
+	add_xp(float(c["xp"]))
+	if randf() < 0.25:
+		out["art"] = roll_artifact()
+	s["contracts"].remove_at(i)
+	ensure_contracts()
+	check_feats()
+	save_game()
+	changed.emit()
+	return out
+
+
+## Swaps one contract for a new one. Free, once per dig.
+func reroll_contract(i: int) -> bool:
+	if i < 0 or i >= s["contracts"].size() or bool(s.get("rerolled", false)):
+		return false
+	s["contracts"][i] = make_contract()
+	s["rerolled"] = true
+	changed.emit()
+	return true
