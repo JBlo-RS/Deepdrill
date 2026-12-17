@@ -185,6 +185,12 @@ func _next_story() -> void:
 
 
 func toast(text: String, col: Color = U.INK) -> void:
+	# At most 3 on screen: a burst of feats shouldn't cover the whole screen.
+	var shown := toast_box.get_children().filter(func(c): return not c.is_queued_for_deletion())
+	while shown.size() >= 3:
+		var old: Node = shown.pop_front()
+		toast_box.remove_child(old)
+		old.queue_free()
 	var p := PanelContainer.new()
 	var sb := U.glass(30, 22, 0.94, Color(col, 0.45))
 	sb.content_margin_top = 14

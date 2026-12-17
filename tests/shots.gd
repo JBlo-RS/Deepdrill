@@ -94,9 +94,20 @@ func _ready() -> void:
 				d.progress = d.goal
 			await get_tree().process_frame
 		await snap("07_dig_%d" % b)
+	# Worst case for the results screen: a huge haul and a pile of artifacts.
+	for r in D.RES:
+		main.dig.loot[r["id"]] = 1e20
+	for i in 40:
+		main.dig.arts_found.append(Game.roll_artifact())
+	main.dig.jackpots = 74
+	main.dig.levels = 3
 	d_end()
 	await get_tree().create_timer(1.6).timeout
 	await snap("08_results")
+	for s in main.dig.find_children("*", "ScrollContainer", true, false):
+		s.scroll_vertical = 100000
+	await wait(5)
+	await snap("09_results_bottom")
 	get_tree().quit()
 
 

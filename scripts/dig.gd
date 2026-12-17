@@ -1222,6 +1222,92 @@ func _add_btn(box: Container, text: String, cb: Callable, primary: bool) -> Butt
 	return b
 
 
+## Artifacts found this dig, one compact chip per artifact (duplicates merged).
+func _artifact_list(box: VBoxContainer, arts: Array) -> void:
+	var order: Array = []
+	var info := {}
+	var melted := {}
+	for got in arts:
+		var id: String = got["id"]
+		if not info.has(id):
+			order.append(id)
+			info[id] = {"n": 0, "new": false, "stars": 0}
+		info[id]["n"] += 1
+		info[id]["new"] = info[id]["new"] or got["new"]
+		info[id]["stars"] = maxi(int(info[id]["stars"]), int(got["stars"]))
+		for k in got["melt"].keys():
+			melted[k] = float(melted.get(k, 0.0)) + float(got["melt"][k])
+	var rank := {"legendary": 0, "epic": 1, "rare": 2, "common": 3}
+	order.sort_custom(func(x, y): return rank[Game.artifact(x)["r"]] < rank[Game.artifact(y)["r"]])
+	var head := Label.new()
+	head.text = "%d artifact%s found" % [arts.size(), "" if arts.size() == 1 else "s"]
+	head.add_theme_font_override("font", f_bold)
+	head.add_theme_font_size_override("font_size", 26)
+	head.add_theme_color_override("font_color", U.GOLD)
+	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(head)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for id in order:
+		var a := Game.artifact(id)
+		var col := Color(D.RARITY[a["r"]]["c"])
+		var it: Dictionary = info[id]
+		var ap := PanelContainer.new()
+		ap.mouse_filter = Control.MOUSE_FILTER_PASS
+		ap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		ap.add_theme_stylebox_override("panel", U.box(Color(col, 0.1), Color(col, 0.45), 16, 2, 8))
+		var ah := HBoxContainer.new()
+		ah.add_theme_constant_override("separation", 8)
+		ap.add_child(ah)
+		var ai := TextureRect.new()
+		ai.texture = U.icon(a["i"])
+		ai.custom_minimum_size = Vector2(30, 30)
+		ai.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ai.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ai.modulate = col
+		ah.add_child(ai)
+		var av := VBoxContainer.new()
+		av.add_theme_constant_override("separation", -4)
+		av.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var an := Label.new()
+		an.text = a["n"] + ("  x%d" % it["n"] if it["n"] > 1 else "")
+		an.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		an.clip_text = true
+		an.add_theme_font_override("font", f_bold)
+		an.add_theme_font_size_override("font_size", 20)
+		an.add_theme_color_override("font_color", col)
+		av.add_child(an)
+		var sub := Label.new()
+		sub.text = ("New · " if it["new"] else "") + "%d/%d stars" % [int(it["stars"]), D.ART_STARS]
+		sub.add_theme_font_size_override("font_size", 17)
+		sub.add_theme_color_override("font_color", U.MUT)
+		av.add_child(sub)
+		ah.add_child(av)
+		grid.add_child(ap)
+	box.add_child(grid)
+	if not melted.is_empty():
+		var parts := []
+		for k in melted.keys():
+			parts.append("%s %s" % [U.fmt(melted[k]), Game.res_info(k)["name"].to_lower()])
+		var ml := Label.new()
+		ml.text = "Already perfect ones melted into " + ", ".join(parts)
+		ml.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		ml.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		ml.add_theme_font_size_override("font_size", 19)
+		ml.add_theme_color_override("font_color", U.MUT)
+		box.add_child(ml)
+
+
+func _fit_scroll(sc: ScrollContainer, body: Control) -> void:
+	sc.custom_minimum_size.y = minf(body.get_combined_minimum_size().y, H - 430.0)
+	for c in body.find_children("*", "Control", true, false):
+		if c.mouse_filter == Control.MOUSE_FILTER_STOP:
+			c.mouse_filter = Control.MOUSE_FILTER_PASS
+
+
 func _stat_chip(parent: Container, ic: String, text: String, col: Color) -> void:
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", U.box(Color(1, 1, 1, 0.05), Color(1, 1, 1, 0.07), 20, 1, 14))
@@ -1245,7 +1331,16 @@ func _stat_chip(parent: Container, ic: String, text: String, col: Color) -> void
 func _show_results(r: Dictionary) -> void:
 	await get_tree().create_timer(0.6).timeout
 	var ov := _panel_overlay(r["reason"], "%s  ·  %s" % [B["name"], U.fmt_time(r["time"])])
-	var box: VBoxContainer = ov.get_meta("box")
+	var outer: VBoxContainer = ov.get_meta("box")
+	# Everything between the title and the Back button scrolls, so the button
+	# is always on screen however much a dig found.
+	var sc := ScrollContainer.new()
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	outer.add_child(sc)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 16)
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.add_child(box)
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 16)
@@ -1299,40 +1394,8 @@ func _show_results(r: Dictionary) -> void:
 	if r["levels"] > 0:
 		_stat_chip(chips, "trending-up", "Rig level %d" % int(Game.s["lvl"]), U.GOLD)
 	box.add_child(chips)
-	for got in r["arts"]:
-		var a := Game.artifact(got["id"])
-		var col := Color(D.RARITY[a["r"]]["c"])
-		var ap := PanelContainer.new()
-		ap.add_theme_stylebox_override("panel", U.box(Color(col, 0.1), Color(col, 0.45), 22, 2, 12))
-		var ah := HBoxContainer.new()
-		ah.add_theme_constant_override("separation", 12)
-		ap.add_child(ah)
-		var ai := TextureRect.new()
-		ai.texture = U.icon(a["i"])
-		ai.custom_minimum_size = Vector2(44, 44)
-		ai.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		ai.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		ai.modulate = col
-		ah.add_child(ai)
-		var av := VBoxContainer.new()
-		av.add_theme_constant_override("separation", -2)
-		var an := Label.new()
-		an.text = a["n"]
-		an.add_theme_font_override("font", f_bold)
-		an.add_theme_font_size_override("font_size", 26)
-		an.add_theme_color_override("font_color", col)
-		av.add_child(an)
-		var sub := Label.new()
-		if not got["melt"].is_empty():
-			var mk: String = got["melt"].keys()[0]
-			sub.text = "Already perfect. Melted into %s %s" % [U.fmt(got["melt"][mk]), Game.res_info(mk)["name"].to_lower()]
-		else:
-			sub.text = "%s%s  ·  %d of %d stars" % [D.RARITY[a["r"]]["n"], "  ·  new!" if got["new"] else "", int(got["stars"]), D.ART_STARS]
-		sub.add_theme_font_size_override("font_size", 20)
-		sub.add_theme_color_override("font_color", U.MUT)
-		av.add_child(sub)
-		ah.add_child(av)
-		box.add_child(ap)
+	if not r["arts"].is_empty():
+		_artifact_list(box, r["arts"])
 	if r["new_layer"] != "":
 		var nl := Label.new()
 		nl.text = "New layer unlocked: " + r["new_layer"]
@@ -1342,7 +1405,8 @@ func _show_results(r: Dictionary) -> void:
 		nl.add_theme_font_size_override("font_size", 28)
 		nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		box.add_child(nl)
-	var back := _add_btn(box, "Back to base", func(): pass, true)
+	_fit_scroll.call_deferred(sc, box)
+	var back := _add_btn(outer, "Back to base", func(): pass, true)
 	back.pressed.connect(func():
 		back.disabled = true
 		finished.emit(r))
