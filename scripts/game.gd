@@ -51,7 +51,7 @@ func fresh() -> Dictionary:
 		"biomes": 1, "bosses": {}, "story": [], "abyss": 0, "sel": 0,
 		"stats": {"rocks": 0, "bosses": 0, "runs": 0, "combo": 0, "powers": 0, "cells": 0, "reforges": 0,
 			"longest": 0.0, "best_rate": 0.0, "time": 0.0, "echoes": 0.0},
-		"set": {"sfx": true, "music": true, "vib": true, "offset": true, "nums": true, "shake": true},
+		"set": {"sfx": true, "music": true, "vib": true, "lift": false, "nums": true, "shake": true},
 		"last": Time.get_unix_time_from_system(),
 	}
 

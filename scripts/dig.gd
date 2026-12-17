@@ -179,7 +179,7 @@ func _build_abilities() -> void:
 func _input(e: InputEvent) -> void:
 	if over or paused:
 		return
-	var off := Vector2(0, -110) if Game.setting("offset") else Vector2.ZERO
+	var off := Vector2(0, -110) if Game.setting("lift") else Vector2.ZERO
 	if e is InputEventScreenTouch:
 		if e.device == InputEvent.DEVICE_ID_EMULATION:
 			return

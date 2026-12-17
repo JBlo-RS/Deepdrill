@@ -577,7 +577,7 @@ func _build_journal(vb: VBoxContainer) -> void:
 
 func _build_settings(vb: VBoxContainer) -> void:
 	_section(vb, "Settings")
-	var opts := [["sfx", "Sound effects"], ["music", "Music"], ["vib", "Vibration"], ["offset", "Drill sits above your finger"], ["nums", "Damage numbers"], ["shake", "Screen shake"]]
+	var opts := [["sfx", "Sound effects"], ["music", "Music"], ["vib", "Vibration"], ["lift", "Lift drill above finger"], ["nums", "Damage numbers"], ["shake", "Screen shake"]]
 	for o in opts:
 		var k: String = o[0]
 		var on := Game.setting(k)
