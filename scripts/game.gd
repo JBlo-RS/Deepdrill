@@ -56,29 +56,54 @@ func fresh() -> Dictionary:
 	}
 
 
+func _read_save(path: String) -> Variant:
+	if not FileAccess.file_exists(path):
+		return null
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return null
+	var data = JSON.parse_string(f.get_as_text())
+	return data if data is Dictionary else null
+
+
 func load_game() -> void:
 	s = fresh()
-	if FileAccess.file_exists(SAVE_PATH):
-		var f := FileAccess.open(SAVE_PATH, FileAccess.READ)
-		if f:
-			var data = JSON.parse_string(f.get_as_text())
-			if data is Dictionary:
-				for k in data.keys():
-					if s.has(k) and s[k] is Dictionary and data[k] is Dictionary:
-						for k2 in data[k].keys():
-							s[k][k2] = data[k][k2]
-					else:
-						s[k] = data[k]
+	var data = _read_save(SAVE_PATH)
+	if data == null:
+		data = _read_save(SAVE_PATH + ".bak")
+	if data is Dictionary:
+		for k in data.keys():
+			if s.has(k) and s[k] is Dictionary and data[k] is Dictionary:
+				for k2 in data[k].keys():
+					s[k][k2] = data[k][k2]
+			elif s.has(k) and s[k] is Array and not data[k] is Array:
+				continue
+			else:
+				s[k] = data[k]
 	_cache.clear()
 	_apply_offline()
 
 
+## Writes to a temp file first, then swaps it in, keeping the last good save
+## as a backup. A crash mid-write can no longer wipe progress.
 func save_game() -> void:
 	_save_t = 0.0
 	s["last"] = Time.get_unix_time_from_system()
-	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify(s))
+	var tmp := SAVE_PATH + ".tmp"
+	var f := FileAccess.open(tmp, FileAccess.WRITE)
+	if f == null:
+		return
+	f.store_string(JSON.stringify(s))
+	f.close()
+	if FileAccess.file_exists(SAVE_PATH):
+		DirAccess.remove_absolute(SAVE_PATH + ".bak")
+		DirAccess.rename_absolute(SAVE_PATH, SAVE_PATH + ".bak")
+	DirAccess.rename_absolute(tmp, SAVE_PATH)
+
+
+## Called when the app comes back from the background.
+func on_resume() -> void:
+	_apply_offline()
 
 
 func wipe() -> void:

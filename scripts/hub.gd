@@ -48,10 +48,13 @@ func _ready() -> void:
 	margin.add_child(col)
 
 	var top := PanelContainer.new()
-	top.add_theme_stylebox_override("panel", U.box(Color(0.1, 0.06, 0.04, 0.8), U.LINE, 22, 2, 14))
+	var tsb := U.glass(30, 16, 0.8)
+	tsb.content_margin_top = 8
+	tsb.content_margin_bottom = 8
+	top.add_theme_stylebox_override("panel", tsb)
 	col.add_child(top)
 	resbar = HFlowContainer.new()
-	resbar.add_theme_constant_override("h_separation", 18)
+	resbar.add_theme_constant_override("h_separation", 20)
 	resbar.add_theme_constant_override("v_separation", 6)
 	top.add_child(resbar)
 
@@ -97,11 +100,18 @@ func _set_bg(b: int) -> void:
 	bg_mat.set_shader_parameter("c_band", Color(bgc[2]).darkened(0.2))
 	bg_mat.set_shader_parameter("c_speck", Color(bgc[3]))
 	bg_mat.set_shader_parameter("size", get_viewport_rect().size)
+	bg_mat.set_shader_parameter("dim", 0.62)
+	bg_mat.set_shader_parameter("light_col", Color(D.BIOMES[clampi(b, 0, D.BIOMES.size() - 1)]["accent"]))
+	bg_mat.set_shader_parameter("light_r", get_viewport_rect().size.y * 0.75)
+	bg_mat.set_shader_parameter("light_e", 0.55)
 
 
 func _process(d: float) -> void:
 	_t += d
 	bg_mat.set_shader_parameter("scroll", _t * 6.0)
+	bg_mat.set_shader_parameter("time", _t)
+	var vs := get_viewport_rect().size
+	bg_mat.set_shader_parameter("light_pos", Vector2(vs.x * (0.5 + 0.25 * sin(_t * 0.3)), vs.y * 0.42))
 	if biome_card:
 		biome_card.queue_redraw()
 
@@ -126,6 +136,8 @@ func _label(text: String, sz: int = 26, col: Color = U.INK, wrap: bool = false) 
 	l.text = text
 	l.add_theme_font_size_override("font_size", sz)
 	l.add_theme_color_override("font_color", col)
+	if sz >= 26:
+		l.add_theme_font_override("font", U.font("semi"))
 	if wrap:
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -138,6 +150,28 @@ func _icon(fn: Callable, sz: float) -> Control:
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	c.fn = fn
 	return c
+
+
+func _res_icon(id: String, sz: float) -> TextureRect:
+	var tr := TextureRect.new()
+	tr.texture = U.res_tex(id)
+	tr.custom_minimum_size = Vector2(sz, sz)
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return tr
+
+
+## Rounded icon tile: tinted square with a line icon or a resource gem.
+func _tile(ic: String, col: Color, sz: float = 76.0, res: String = "") -> Control:
+	return _icon(func(ci):
+		var r := Rect2(Vector2(4, 4), ci.size - Vector2(8, 8))
+		var sb := U.box(Color(col, 0.13), Color(col, 0.35), 22, 2, 0)
+		ci.draw_style_box(sb, r)
+		if res != "":
+			U.draw_res(ci, res, ci.size / 2.0, ci.size.x * 0.3)
+		else:
+			U.draw_icon(ci, ic, ci.size / 2.0, ci.size.x * 0.46, col), sz)
 
 
 func _btn(text: String, cb: Callable, primary: bool = false, enabled: bool = true) -> Button:
@@ -159,15 +193,19 @@ func _cost_row(cost: Dictionary) -> HFlowContainer:
 		var h := HBoxContainer.new()
 		h.add_theme_constant_override("separation", 4)
 		var kk: String = k
-		h.add_child(_icon(func(ci): U.draw_res(ci, kk, ci.size / 2.0, 11, Game.res_col(kk)), 30))
-		h.add_child(_label(U.fmt(cost[k]), 24, U.INK if have else U.BAD))
+		h.add_child(_res_icon(kk, 34))
+		var l := _label(U.fmt(cost[k]), 24, U.INK if have else U.BAD)
+		l.add_theme_font_override("font", U.font("semi"))
+		h.add_child(l)
 		row.add_child(h)
 	return row
 
 
 func _card(parent: Control, accent: Color = U.LINE) -> HBoxContainer:
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", U.box(U.PANEL, accent, 22, 2, 16))
+	var sb := U.glass(28, 18, 0.82, accent)
+	sb.shadow_size = 8
+	p.add_theme_stylebox_override("panel", sb)
 	parent.add_child(p)
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 14)
@@ -176,7 +214,11 @@ func _card(parent: Control, accent: Color = U.LINE) -> HBoxContainer:
 
 
 func _section(parent: Control, title: String, sub: String = "") -> void:
-	var l := _label(title, 38, U.INK)
+	var sp := Control.new()
+	sp.custom_minimum_size = Vector2(0, 6)
+	parent.add_child(sp)
+	var l := _label(title.to_upper(), 28, U.INK)
+	l.add_theme_font_override("font", U.font("display"))
 	parent.add_child(l)
 	if sub != "":
 		parent.add_child(_label(sub, 22, U.MUT, true))
@@ -192,9 +234,11 @@ func _refresh_resbar() -> void:
 		if not Game.res_seen(id):
 			continue
 		var h := HBoxContainer.new()
-		h.add_theme_constant_override("separation", 6)
-		h.add_child(_icon(func(ci): U.draw_res(ci, id, ci.size / 2.0, 13, Game.res_col(id)), 34))
-		h.add_child(_label(U.fmt(Game.res(id)), 28, Game.res_col(id)))
+		h.add_theme_constant_override("separation", 4)
+		h.add_child(_res_icon(id, 40))
+		var l := _label(U.fmt(Game.res(id)), 26, U.INK)
+		l.add_theme_font_override("font", U.font("bold"))
+		h.add_child(l)
 		resbar.add_child(h)
 
 
@@ -240,13 +284,13 @@ func _build_tree_page() -> void:
 	pages["tree"] = holder
 	var frame := PanelContainer.new()
 	frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	frame.add_theme_stylebox_override("panel", U.box(Color(0.08, 0.05, 0.03, 0.55), U.LINE, 26, 2, 0))
+	frame.add_theme_stylebox_override("panel", U.box(Color(0.02, 0.03, 0.06, 0.35), Color(1, 1, 1, 0.06), 30, 2, 0))
 	holder.add_child(frame)
 	tree = TreeView.new()
 	frame.add_child(tree)
 	tree.picked.connect(func(_id): _refresh_info())
 	info = PanelContainer.new()
-	info.add_theme_stylebox_override("panel", U.box(Color(0.13, 0.08, 0.06, 0.96), U.LINE, 24, 2, 18))
+	info.add_theme_stylebox_override("panel", U.glass(28, 22, 0.93, Color(1, 1, 1, 0.12)))
 	info.anchor_left = 0.0
 	info.anchor_right = 1.0
 	info.anchor_top = 1.0
@@ -279,13 +323,15 @@ func _refresh_info() -> void:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 12)
 	var g: String = n["i"]
-	head.add_child(_icon(func(ci):
-		ci.draw_circle(ci.size / 2.0, 30, U.PANEL2)
-		U.draw_glyph(ci, g, ci.size / 2.0, 18, U.AC), 64))
+	var cost0 := Game.node_cost(n)
+	var tint := Game.res_col(cost0.keys()[0]) if cost0.size() > 0 else U.AC
+	head.add_child(_tile(g, tint, 72))
 	var tv := VBoxContainer.new()
 	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tv.add_theme_constant_override("separation", 0)
-	tv.add_child(_label(n["n"], 32, U.INK))
+	var nl := _label(n["n"], 30, U.INK)
+	nl.add_theme_font_override("font", U.font("bold"))
+	tv.add_child(nl)
 	tv.add_child(_label(("Level %d of %d" % [l, mx]) if mx > 1 else ("Unlocked" if maxed else "Not unlocked"), 22, U.MUT))
 	head.add_child(tv)
 	info_box.add_child(head)
@@ -354,9 +400,7 @@ func _build_forge(vb: VBoxContainer) -> void:
 		var eq: bool = id in Game.s["equip"]
 		var h := _card(vb, U.AC if eq else U.LINE)
 		var g: String = m["i"]
-		h.add_child(_icon(func(ci):
-			ci.draw_circle(ci.size / 2.0, 34, U.PANEL2)
-			U.draw_glyph(ci, g, ci.size / 2.0, 20, U.AC if eq else U.MUT), 72))
+		h.add_child(_tile(g, U.AC if eq else U.MUT, 80))
 		var v := VBoxContainer.new()
 		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		v.add_child(_label(m["n"] + ("  ·  level %d" % l if l > 0 else ""), 28))
@@ -383,9 +427,7 @@ func _build_forge(vb: VBoxContainer) -> void:
 		var id: String = m["id"]
 		var rid: String = m["res"]
 		var h := _card(vb)
-		h.add_child(_icon(func(ci):
-			ci.draw_circle(ci.size / 2.0, 34, U.PANEL2)
-			U.draw_res(ci, rid, ci.size / 2.0, 18, Game.res_col(rid)), 72))
+		h.add_child(_tile("", Game.res_col(rid), 80, rid))
 		var v := VBoxContainer.new()
 		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		v.add_child(_label("%s  ·  level %d" % [m["n"], Game.mlvl(id)], 28))
@@ -417,9 +459,9 @@ func _build_forge(vb: VBoxContainer) -> void:
 		var to: String = r["to"]
 		var h := _card(vb)
 		h.add_child(_icon(func(ci):
-			U.draw_res(ci, fr, Vector2(20, ci.size.y / 2.0), 13, Game.res_col(fr))
-			U.draw_glyph(ci, "arrow", Vector2(52, ci.size.y / 2.0), 10, U.MUT)
-			U.draw_res(ci, to, Vector2(86, ci.size.y / 2.0), 13, Game.res_col(to)), 106))
+			U.draw_res(ci, fr, Vector2(24, ci.size.y / 2.0), 17)
+			U.draw_icon(ci, "chevron-right", Vector2(58, ci.size.y / 2.0), 24, U.MUT)
+			U.draw_res(ci, to, Vector2(92, ci.size.y / 2.0), 17), 116))
 		var v := VBoxContainer.new()
 		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		v.add_child(_label("%s %s  >  1 %s" % [U.fmt(rate), Game.res_info(fr)["name"].to_lower(), Game.res_info(to)["name"].to_lower()], 26))
@@ -445,7 +487,7 @@ func _build_reactor(vb: VBoxContainer) -> void:
 	_section(vb, "Reactor", "Reforge the rig to turn everything mined since your last reforge into Echoes. Your tree upgrades, masteries and resources reset. Modules, feats, Echoes, Heartshards and unlocked layers stay.")
 	var gain := Game.echo_gain()
 	var h := _card(vb, Game.res_col("echo"))
-	h.add_child(_icon(func(ci): U.draw_glyph(ci, "reactor", ci.size / 2.0, 30, Game.res_col("echo")), 84))
+	h.add_child(_tile("", Game.res_col("echo"), 88, "echo"))
 	var v := VBoxContainer.new()
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	v.add_child(_label("Reforge now for %s Echoes" % U.fmt(gain), 30, Game.res_col("echo")))
@@ -506,11 +548,7 @@ func _build_journal(vb: VBoxContainer) -> void:
 	for f in D.FEATS:
 		var done: bool = f["id"] in Game.s["feats"]
 		var c := _card(vb, U.GOLD if done else U.LINE)
-		c.add_child(_icon(func(ci):
-			if done:
-				U.draw_glyph(ci, "star", ci.size / 2.0, 20, U.GOLD)
-			else:
-				U.ring(ci, ci.size / 2.0, 16, U.LINE, 3.0), 56))
+		c.add_child(_tile("trophy" if done else "lock", U.GOLD if done else U.DIM, 64))
 		var v := VBoxContainer.new()
 		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		v.add_child(_label(f["n"], 26, U.GOLD if done else U.INK))
@@ -569,29 +607,47 @@ func _build_settings(vb: VBoxContainer) -> void:
 
 # ---------------- descend + nav ----------------
 
+func _round_btn(ic: String, cb: Callable) -> Control:
+	var c := PainterC.new()
+	c.custom_minimum_size = Vector2(76, 116)
+	c.fn = func(ci):
+		var ctr: Vector2 = ci.size / 2.0
+		ci.draw_circle(ctr, 34, Color(1, 1, 1, 0.06))
+		U.ring(ci, ctr, 34, Color(1, 1, 1, 0.12), 2.0)
+		U.draw_icon(ci, ic, ctr, 34, U.INK)
+	c.on_tap = cb
+	return c
+
+
 func _build_descend() -> Control:
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", U.box(Color(0.1, 0.06, 0.04, 0.85), U.LINE, 26, 2, 12))
+	var dsb := U.glass(32, 14, 0.84)
+	dsb.content_margin_top = 14
+	dsb.content_margin_bottom = 14
+	p.add_theme_stylebox_override("panel", dsb)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 10)
+	v.add_theme_constant_override("separation", 12)
 	p.add_child(v)
 	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 8)
+	h.add_theme_constant_override("separation", 6)
 	v.add_child(h)
-	var prev := _btn("<", func(): _pick_biome(-1))
-	prev.custom_minimum_size = Vector2(80, 110)
-	h.add_child(prev)
+	h.add_child(_round_btn("chevron-left", func(): _pick_biome(-1)))
 	biome_card = PainterC.new()
-	biome_card.custom_minimum_size = Vector2(0, 110)
+	biome_card.custom_minimum_size = Vector2(0, 116)
 	biome_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	biome_card.fn = _draw_biome_card
 	h.add_child(biome_card)
-	var nxt := _btn(">", func(): _pick_biome(1))
-	nxt.custom_minimum_size = Vector2(80, 110)
-	h.add_child(nxt)
-	var go := _btn("Descend", func(): descend.emit(int(Game.s["sel"])), true)
-	go.custom_minimum_size = Vector2(0, 100)
-	go.add_theme_font_size_override("font_size", 40)
+	h.add_child(_round_btn("chevron-right", func(): _pick_biome(1)))
+	var go := _btn("DESCEND", func(): descend.emit(int(Game.s["sel"])), true)
+	go.custom_minimum_size = Vector2(0, 104)
+	go.add_theme_font_override("font", U.font("display"))
+	go.add_theme_font_size_override("font_size", 34)
+	go.icon = U.icon("arrow-down")
+	go.expand_icon = false
+	go.add_theme_constant_override("icon_max_width", 34)
+	go.add_theme_color_override("icon_normal_color", Color("03131a"))
+	go.add_theme_color_override("icon_hover_color", Color("03131a"))
+	go.add_theme_color_override("icon_pressed_color", Color("03131a"))
 	v.add_child(go)
 	return p
 
@@ -601,54 +657,67 @@ func _pick_biome(d: int) -> void:
 	Game.s["sel"] = posmod(int(Game.s["sel"]) + d, n)
 	Sfx.play("ui")
 	_set_bg(int(Game.s["sel"]))
+	Sfx.set_mood(int(Game.s["sel"]))
 
 
 func _draw_biome_card(ci: Control) -> void:
 	var b := int(Game.s["sel"])
 	var bd: Dictionary = D.BIOMES[b]
+	var acc := Color(bd["accent"])
 	var r := Rect2(Vector2.ZERO, ci.size)
-	var sb := U.box(Color(bd["bg"][1]), Color(bd["accent"]), 20, 3, 0)
-	ci.draw_style_box(sb, r)
-	# little strata stripes for flavour
-	for i in 4:
-		var y := ci.size.y * (0.25 + i * 0.2)
-		ci.draw_line(Vector2(14, y), Vector2(ci.size.x - 14, y + sin(_t + i) * 4.0), Color(Color(bd["bg"][2]), 0.6), 6.0, true)
-	var font := ThemeDB.fallback_font
-	var title: String = bd["name"]
-	var sub := "Layer %d of %d unlocked" % [b + 1, int(Game.s["biomes"])]
+	ci.draw_style_box(U.box(Color(bd["bg"][1]).darkened(0.2), Color(acc, 0.55), 26, 2, 0), r)
+	ci.draw_texture_rect(U.glow(), Rect2(Vector2(-40, -60), Vector2(220, 240)), false, Color(acc, 0.28))
+	var res: String = bd["res"]
+	var bob := sin(_t * 2.0) * 3.0
+	U.draw_res(ci, res, Vector2(58, ci.size.y / 2.0 + bob), 30)
+	var fd := U.font("display")
+	var fb := U.font("semi")
+	var title: String = bd["name"].to_upper()
+	var fs := 26
+	while fd.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > ci.size.x - 130 and fs > 16:
+		fs -= 2
+	ci.draw_string(fd, Vector2(114, 52), title, HORIZONTAL_ALIGNMENT_LEFT, ci.size.x - 124, fs, acc)
+	var sub := "Layer %d  ·  %d unlocked" % [b + 1, int(Game.s["biomes"])]
 	if b == 8:
-		sub = "Deepest depth reached: %d" % int(Game.s["abyss"])
-	ci.draw_string_outline(font, Vector2(76, 50), title, HORIZONTAL_ALIGNMENT_LEFT, ci.size.x - 90, 34, 6, Color(0, 0, 0, 0.7))
-	ci.draw_string(font, Vector2(76, 50), title, HORIZONTAL_ALIGNMENT_LEFT, ci.size.x - 90, 34, Color(bd["accent"]))
-	ci.draw_string_outline(font, Vector2(76, 86), sub, HORIZONTAL_ALIGNMENT_LEFT, ci.size.x - 90, 22, 5, Color(0, 0, 0, 0.7))
-	ci.draw_string(font, Vector2(76, 86), sub, HORIZONTAL_ALIGNMENT_LEFT, ci.size.x - 90, 22, U.INK)
-	ci.draw_circle(Vector2(40, ci.size.y / 2.0), 26, Color(0, 0, 0, 0.4))
-	U.draw_res(ci, bd["res"], Vector2(40, ci.size.y / 2.0), 16, Game.res_col(bd["res"]))
+		sub = "Deepest depth: %d" % int(Game.s["abyss"])
+	ci.draw_string(fb, Vector2(114, 86), sub, HORIZONTAL_ALIGNMENT_LEFT, ci.size.x - 124, 21, U.MUT)
+	# Page dots: which layers are open.
+	var n := int(Game.s["biomes"])
+	var dx := 114.0
+	for i in mini(n, 9):
+		ci.draw_circle(Vector2(dx + i * 16.0, 104), 4.0 if i == b else 3.0, acc if i == b else Color(1, 1, 1, 0.22))
 
 
 func _build_nav() -> Control:
+	var bar := PanelContainer.new()
+	var nsb := U.glass(34, 8, 0.88)
+	nsb.content_margin_top = 8
+	nsb.content_margin_bottom = 8
+	bar.add_theme_stylebox_override("panel", nsb)
 	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 6)
-	var items := [["tree", "Tree", "tree"], ["forge", "Forge", "anvil"], ["reactor", "Reactor", "reactor"], ["journal", "Journal", "book"], ["settings", "Settings", "gear"]]
+	h.add_theme_constant_override("separation", 4)
+	bar.add_child(h)
+	var items := [["tree", "Upgrades", "network"], ["forge", "Forge", "anvil"], ["reactor", "Reactor", "atom"], ["journal", "Journal", "book-open"], ["settings", "Settings", "settings"]]
 	for it in items:
 		var id: String = it[0]
 		var lab: String = it[1]
 		var g: String = it[2]
 		var c := PainterC.new()
-		c.custom_minimum_size = Vector2(0, 96)
+		c.custom_minimum_size = Vector2(0, 86)
 		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		c.fn = func(ci):
 			var on := page == id
 			var locked := id == "reactor" and not Game.reactor_open()
-			ci.draw_style_box(U.box(U.PANEL2 if on else Color(0.1, 0.06, 0.04, 0.85), U.AC if on else U.LINE, 20, 2, 0), Rect2(Vector2.ZERO, ci.size))
-			var col := U.AC if on else (U.LINE if locked else U.MUT)
-			U.draw_glyph(ci, g, Vector2(ci.size.x / 2.0, 36), 18, col)
-			ci.draw_string(ThemeDB.fallback_font, Vector2(0, 82), lab, HORIZONTAL_ALIGNMENT_CENTER, ci.size.x, 20, col)
+			if on:
+				ci.draw_style_box(U.box(Color(U.AC, 0.13), Color(U.AC, 0.35), 26, 2, 0), Rect2(Vector2(2, 2), ci.size - Vector2(4, 4)))
+			var col := U.AC if on else (U.DIM if locked else U.MUT)
+			U.draw_icon(ci, "lock" if locked else g, Vector2(ci.size.x / 2.0, 32), 32, col)
+			U.text_c(ci, U.font("semi"), lab, Vector2(ci.size.x / 2.0, 66), 18, col)
 			if id == "reactor" and Game.reactor_open() and Game.echo_gain() >= 1.0:
-				ci.draw_circle(Vector2(ci.size.x - 18, 16), 7, Game.res_col("echo"))
+				ci.draw_circle(Vector2(ci.size.x / 2.0 + 20, 14), 6, Game.res_col("echo"))
 		c.on_tap = func():
 			Sfx.play("ui")
 			show_page(id)
 		h.add_child(c)
 		nav[id] = c
-	return h
+	return bar

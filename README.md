@@ -30,6 +30,19 @@ The ground under the colony of Haldane's Reach is going cold. You are BIT, an ol
 | `scripts/sfx.gd` | Procedural sound effects and music (autoload `Sfx`) |
 | `tests/smoke.tscn` | Automated test that plays every layer and menu |
 | `tests/shots.tscn` | Renders screenshots of key screens into `build/shots/` |
+| `tools/bake.tscn` | Renders the 3D rocks, bosses, gems and drill into the sprites in `art/` |
+| `scripts/icons_data.gd` | Line icons (Lucide, ISC licence) drawn as SVG at runtime |
+| `assets/fonts/` | Outfit and Unbounded (SIL Open Font Licence), licences in `assets/licenses/` |
+
+## Art
+
+Rocks, bosses, resource gems and the drill are real 3D models: procedural low-poly meshes with custom shaders, lit and rendered once into transparent PNGs by `tools/bake.tscn`. Rendering them ahead of time keeps the game fast on phones. To change a model, edit `tools/bake.gd` and bake again (it needs a GPU, so don't use `--headless`):
+
+```
+godot --rendering-method forward_plus --path . res://tools/bake.tscn
+```
+
+Add `-- only=rocks/magma` to bake only the images whose path starts with that text. A contact sheet of every image is written to `build/art_sheet.png`.
 
 ## Building
 

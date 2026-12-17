@@ -29,7 +29,25 @@ func _ready() -> void:
 func _process(d: float) -> void:
 	_t += d
 	if is_visible_in_tree():
+		_clamp_pan()
 		queue_redraw()
+
+
+## Keep at least part of the visible tree on screen, so it can't be lost.
+func _clamp_pan() -> void:
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	for n in D.TREE:
+		if _state(n) == "hidden":
+			continue
+		var p := Vector2(float(n["x"]), float(n["y"])) * sp * zoom
+		lo = lo.min(p)
+		hi = hi.max(p)
+	if lo.x == INF:
+		return
+	var half := size / 2.0 - Vector2(60, 60)
+	offset.x = clampf(offset.x, -hi.x - half.x, -lo.x + half.x)
+	offset.y = clampf(offset.y, -hi.y - half.y, -lo.y + half.y)
 
 
 func to_screen(n: Dictionary) -> Vector2:
@@ -134,52 +152,59 @@ func _tap(pos: Vector2) -> void:
 
 func _draw() -> void:
 	var z := zoom
-	# Faint survey grid.
-	var step := sp * z
+	var font := U.font("bold")
+	# Faint survey grid of dots.
+	var step := sp * z * 0.5
 	var o := size / 2.0 + offset
-	var gx := fposmod(o.x, step)
-	var gy := fposmod(o.y, step)
-	var x := gx
+	var x := fposmod(o.x, step)
 	while x < size.x:
-		var y := gy
+		var y := fposmod(o.y, step)
 		while y < size.y:
-			draw_circle(Vector2(x, y), 2.0, Color(1, 1, 1, 0.05))
+			draw_circle(Vector2(x, y), 1.6, Color(1, 1, 1, 0.045))
 			y += step
 		x += step
-	# Links.
+	# Links, with light flowing along the ones already bought.
 	for n in D.TREE:
 		var st := _state(n)
 		if n["p"] == "" or st == "hidden":
 			continue
 		var a := to_screen(Game.node(n["p"]))
 		var b := to_screen(n)
-		var col := U.LINE
-		var w := 5.0 * z
-		if Game.lvl(n["id"]) > 0:
-			col = U.AC.darkened(0.15)
-			w = 6.0 * z
+		var dist := a.distance_to(b)
+		if dist < 1.0:
+			continue
 		if st == "open":
-			draw_line(a, b, col, w, true)
+			var bought := Game.lvl(n["id"]) > 0
+			if bought:
+				var cost := Game.node_cost(n)
+				var lc := Game.res_col(cost.keys()[0]) if cost.size() > 0 else U.AC
+				draw_line(a, b, Color(lc, 0.18), 12.0 * z, true)
+				draw_line(a, b, Color(lc, 0.85), 3.5 * z, true)
+				var k := fposmod(_t * 0.6 + float(n["x"]) * 0.13 + float(n["y"]) * 0.07, 1.0)
+				var fp := a.lerp(b, k)
+				draw_texture_rect(U.glow(), Rect2(fp - Vector2(14, 14) * z, Vector2(28, 28) * z), false, Color(lc, 0.9))
+			else:
+				draw_line(a, b, Color(1, 1, 1, 0.14), 3.0 * z, true)
 		else:
-			var dist := a.distance_to(b)
-			var k := 0.0
-			while k < dist:
-				draw_line(a.lerp(b, k / dist), a.lerp(b, minf(k + 10.0, dist) / dist), Color(U.LINE, 0.7), 3.0 * z, true)
-				k += 22.0
+			var k2 := 0.0
+			while k2 < dist:
+				draw_line(a.lerp(b, k2 / dist), a.lerp(b, minf(k2 + 8.0, dist) / dist), Color(1, 1, 1, 0.12), 2.5 * z, true)
+				k2 += 18.0
 	# Nodes.
-	var r := 44.0 * z
+	var r := 42.0 * z
 	for n in D.TREE:
 		var st := _state(n)
 		var c := to_screen(n)
 		if c.x < -100 or c.y < -100 or c.x > size.x + 100 or c.y > size.y + 100:
 			continue
 		if st == "hint":
-			draw_rect(Rect2(c - Vector2(12, 12) * z, Vector2(24, 24) * z), Color(U.LINE, 0.9), false, 3.0 * z)
+			draw_circle(c, 14.0 * z, Color(1, 1, 1, 0.04))
+			draw_arc(c, 14.0 * z, 0, TAU, 24, Color(1, 1, 1, 0.18), 2.0 * z, true)
 			continue
 		if st == "locked":
-			draw_circle(c, 18.0 * z, Color(0, 0, 0, 0.4))
-			U.ring(self, c, 18.0 * z, U.LINE, 3.0 * z)
-			draw_string(ThemeDB.fallback_font, c + Vector2(-20, 9) * z, "?", HORIZONTAL_ALIGNMENT_CENTER, 40 * z, int(26 * z), U.MUT)
+			draw_circle(c, 22.0 * z, Color(0, 0, 0, 0.35))
+			draw_arc(c, 22.0 * z, 0, TAU, 32, Color(1, 1, 1, 0.14), 2.0 * z, true)
+			U.draw_icon(self, "lock", c, 22.0 * z, U.DIM)
 			continue
 		if st != "open":
 			continue
@@ -189,34 +214,41 @@ func _draw() -> void:
 		var cost := Game.node_cost(n)
 		var can := not maxed and Game.can_pay(cost)
 		var rescol := Game.res_col(cost.keys()[0]) if cost.size() > 0 else U.AC
-		var fill := U.PANEL2
-		var border := U.LINE
-		var ink := U.MUT
-		if l > 0:
-			border = Color("8a5a3c")
-			ink = U.INK
+		var is_sel: bool = n["id"] == sel
+		var rr := r * (1.08 if is_sel else 1.0)
 		if can:
-			border = rescol
-			ink = rescol
-			var glow := 0.5 + 0.5 * sin(_t * 4.0)
-			draw_circle(c, r * 1.25, Color(rescol, 0.08 + 0.08 * glow))
+			var pul := 0.5 + 0.5 * sin(_t * 4.0 + float(n["x"]))
+			draw_texture_rect(U.glow(), Rect2(c - Vector2(rr, rr) * 2.0, Vector2(rr, rr) * 4.0), false, Color(rescol, 0.18 + 0.14 * pul))
+		elif maxed:
+			draw_texture_rect(U.glow(), Rect2(c - Vector2(rr, rr) * 1.8, Vector2(rr, rr) * 3.6), false, Color(U.AC, 0.14))
+		draw_circle(c + Vector2(0, 5 * z), rr, Color(0, 0, 0, 0.35))
+		var fill := Color("0c111c")
 		if maxed:
-			fill = U.AC
-			border = U.AC
-			ink = Color("0f2f2b")
-		_box.bg_color = fill
-		_box.border_color = border
-		_box.set_border_width_all(int(maxf(2.0, 4.0 * z)))
-		_box.set_corner_radius_all(int(20 * z))
-		draw_style_box(_box, Rect2(c - Vector2(r, r), Vector2(r, r) * 2))
-		U.draw_glyph(self, n["i"], c, r * 0.5, ink)
-		if n["id"] == sel:
-			draw_arc(c, r * 1.45, 0, TAU, 48, U.INK, 3.0 * z, true)
-		var lt := ("%d/%d" % [l, mx]) if mx > 1 else ("Done" if maxed else "New")
-		var fs := int(20 * z)
-		var font := ThemeDB.fallback_font
+			fill = Color("0e2a2c")
+		draw_circle(c, rr, fill)
+		draw_circle(c, rr * 0.86, Color(1, 1, 1, 0.025))
+		# Level ring: dim track plus the part already bought.
+		var ring_col := U.AC if maxed else (rescol if can else (U.INK if l > 0 else U.DIM))
+		draw_arc(c, rr, 0, TAU, 48, Color(1, 1, 1, 0.1), 3.0 * z, true)
+		if l > 0:
+			var f := float(l) / float(mx)
+			draw_arc(c, rr, -PI / 2.0, -PI / 2.0 + TAU * f, 48, U.AC if maxed else Color(ring_col, 0.95), 5.0 * z, true)
+		elif can:
+			draw_arc(c, rr, 0, TAU, 48, Color(rescol, 0.9), 3.0 * z, true)
+		var ink := U.AC if maxed else (rescol if can else (U.INK if l > 0 else U.MUT))
+		U.draw_icon(self, n["i"], c, rr * 0.95, ink)
+		if is_sel:
+			draw_arc(c, rr + 9.0 * z, 0, TAU, 56, Color(1, 1, 1, 0.85), 2.5 * z, true)
+		# Level tag.
+		var lt := ("%d/%d" % [l, mx]) if mx > 1 else ("MAX" if maxed else "NEW")
+		if maxed and mx > 1:
+			lt = "MAX"
+		var fs := int(17 * z)
 		var tw := font.get_string_size(lt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		var br := Rect2(c + Vector2(-tw / 2.0 - 8 * z, r - 12 * z), Vector2(tw + 16 * z, 28 * z))
-		draw_rect(br, Color("1a100b"))
-		draw_rect(br, border, false, 2.0)
-		draw_string(font, Vector2(c.x - tw / 2.0, br.position.y + 21 * z), lt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, U.INK)
+		var br := Rect2(c + Vector2(-tw / 2.0 - 9 * z, rr - 13 * z), Vector2(tw + 18 * z, 26 * z))
+		_box.bg_color = Color("0a0e17")
+		_box.border_color = ink if (maxed or can) else Color(1, 1, 1, 0.14)
+		_box.set_border_width_all(2)
+		_box.set_corner_radius_all(int(13 * z))
+		draw_style_box(_box, br)
+		draw_string(font, Vector2(c.x - tw / 2.0, br.position.y + 19 * z), lt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, U.INK if not maxed else U.AC)

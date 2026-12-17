@@ -8,10 +8,10 @@ const PainterC = preload("res://scripts/painter_c.gd")
 signal done
 
 const SPEAKERS := {
-	"ADA": {"name": "Foreman Ada", "c": "ff9a4a"},
-	"BIT": {"name": "BIT", "c": "46e0cf"},
-	"HEART": {"name": "The Heart", "c": "ff4d6d"},
-	"LOG": {"name": "Rig log", "c": "c9ad97"},
+	"ADA": {"name": "Foreman Ada", "c": "ffa14a", "i": "hard-hat"},
+	"BIT": {"name": "BIT", "c": "36f1dc", "i": "bot"},
+	"HEART": {"name": "The Heart", "c": "ff4d6d", "i": "heart-pulse"},
+	"LOG": {"name": "Rig log", "c": "8d97b5", "i": "scroll-text"},
 }
 
 var lines: Array = []
@@ -39,12 +39,14 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var dim := ColorRect.new()
-	dim.color = Color(0.03, 0.02, 0.01, 0.6)
+	dim.color = Color(0.01, 0.015, 0.03, 0.55)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(dim)
 	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", U.box(Color("21140e"), U.LINE, 30, 3, 26))
+	var psb := U.glass(34, 28, 0.94, Color(1, 1, 1, 0.12))
+	psb.content_margin_top = 26
+	panel.add_theme_stylebox_override("panel", psb)
 	panel.anchor_left = 0.0
 	panel.anchor_right = 1.0
 	panel.anchor_top = 1.0
@@ -74,7 +76,8 @@ func _ready() -> void:
 	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(tv)
 	name_l = Label.new()
-	name_l.add_theme_font_size_override("font_size", 34)
+	name_l.add_theme_font_size_override("font_size", 28)
+	name_l.add_theme_font_override("font", U.font("display"))
 	tv.add_child(name_l)
 	var chap := Label.new()
 	chap.name = "Chapter"
@@ -84,11 +87,13 @@ func _ready() -> void:
 	text_l = Label.new()
 	text_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text_l.custom_minimum_size = Vector2(0, 200)
-	text_l.add_theme_font_size_override("font_size", 30)
+	text_l.add_theme_font_size_override("font_size", 29)
+	text_l.add_theme_constant_override("line_spacing", 6)
 	text_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(text_l)
 	hint_l = Label.new()
-	hint_l.text = "Tap to continue"
+	hint_l.text = "TAP TO CONTINUE"
+	hint_l.add_theme_font_override("font", U.font("bold"))
 	hint_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	hint_l.add_theme_font_size_override("font_size", 20)
 	hint_l.add_theme_color_override("font_color", U.MUT)
@@ -153,36 +158,16 @@ func _draw_portrait(ci: Control) -> void:
 	if i >= lines.size():
 		return
 	var sp: String = lines[i][0]
+	var info: Dictionary = SPEAKERS.get(sp, SPEAKERS["LOG"])
 	var c := ci.size / 2.0
-	var col := Color(SPEAKERS.get(sp, SPEAKERS["LOG"])["c"])
+	var col := Color(info["c"])
 	var talk := shown < float(text_l.text.length())
-	ci.draw_circle(c, 58, Color("120a07"))
-	U.ring(ci, c, 58, col, 4.0)
-	match sp:
-		"ADA":
-			# Hard hat, visor and a radio headset.
-			ci.draw_circle(c + Vector2(0, 14), 30, Color("c98f6a"))
-			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-40, -2), c + Vector2(40, -2), c + Vector2(30, -26), c + Vector2(0, -38), c + Vector2(-30, -26)]), col)
-			ci.draw_rect(Rect2(c + Vector2(-44, -6), Vector2(88, 8)), col.darkened(0.2))
-			ci.draw_circle(c + Vector2(-11, 12), 4, Color("2a1912"))
-			ci.draw_circle(c + Vector2(11, 12), 4, Color("2a1912"))
-			var mh := 3.0 + (4.0 * absf(sin(_t * 14.0)) if talk else 0.0)
-			ci.draw_rect(Rect2(c + Vector2(-8, 26), Vector2(16, mh)), Color("2a1912"))
-			ci.draw_arc(c + Vector2(0, 8), 34, PI * 0.15, PI * 0.55, 10, Color("3a3a3a"), 4.0)
-			ci.draw_circle(c + Vector2(22, 36), 5, Color("3a3a3a"))
-		"BIT":
-			var a := _t * (6.0 if talk else 1.5)
-			U.ring(ci, c, 34, col, 4.0)
-			for k in 10:
-				var d := Vector2.from_angle(a + TAU * k / 10.0)
-				var t := d.orthogonal()
-				ci.draw_colored_polygon(PackedVector2Array([c + d * 36 + t * 5, c + d * 36 - t * 5, c + d * 26]), col)
-			ci.draw_circle(c, 12 + (3.0 * sin(_t * 18.0) if talk else 0.0), col)
-			ci.draw_circle(c + Vector2(-3, -3), 4, Color.WHITE)
-		"HEART":
-			var beat := 1.0 + 0.12 * absf(sin(_t * 3.0))
-			ci.draw_circle(c, 40 * beat, col.darkened(0.3))
-			ci.draw_circle(c, 26 * beat, col)
-			ci.draw_circle(c, 12 * beat, Color("ffd0da"))
-		_:
-			U.draw_glyph(ci, "book", c, 30, col)
+	ci.draw_texture_rect(U.glow(), Rect2(c - Vector2(90, 90), Vector2(180, 180)), false, Color(col, 0.3 + (0.15 * sin(_t * 10.0) if talk else 0.0)))
+	ci.draw_circle(c, 54, Color("0b1019"))
+	ci.draw_circle(c, 54, Color(col, 0.16))
+	if talk:
+		var k := fposmod(_t * 1.6, 1.0)
+		U.ring(ci, c, 54 + k * 16.0, Color(col, 0.5 * (1.0 - k)), 2.0)
+	U.ring(ci, c, 54, Color(col, 0.85), 3.0)
+	var bob := sin(_t * (9.0 if talk else 2.0)) * (2.0 if talk else 1.0)
+	U.draw_icon(ci, info["i"], c + Vector2(0, bob), 56, col.lerp(Color.WHITE, 0.25))

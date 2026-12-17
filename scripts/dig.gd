@@ -6,6 +6,7 @@ const U = preload("res://scripts/util.gd")
 const Painter = preload("res://scripts/painter.gd")
 const PainterC = preload("res://scripts/painter_c.gd")
 const CAVE = preload("res://shaders/cave.gdshader")
+const FROST = preload("res://shaders/frost.gdshader")
 
 signal finished(result: Dictionary)
 
@@ -67,24 +68,23 @@ var pause_btn: Control
 var overlay: Control
 var bars := {}
 var abyss_depth := 0
+var f_bold: Font
+var f_disp: Font
+var sat := 0.0
+var trail: Array = []
+var _sb := StyleBoxFlat.new()
+var banner_in := 0.0
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	font = ThemeDB.fallback_font
-	var g := Gradient.new()
-	g.set_color(0, Color(1, 1, 1, 1))
-	g.set_color(1, Color(1, 1, 1, 0))
-	g.add_point(0.35, Color(1, 1, 1, 0.45))
-	var gt := GradientTexture2D.new()
-	gt.gradient = g
-	gt.fill = GradientTexture2D.FILL_RADIAL
-	gt.fill_from = Vector2(0.5, 0.5)
-	gt.fill_to = Vector2(1.0, 0.5)
-	gt.width = 64
-	gt.height = 64
-	glow_tex = gt
+	font = U.font("semi")
+	f_bold = U.font("bold")
+	f_disp = U.font("display")
+	glow_tex = U.glow()
+	_sb.anti_aliasing = true
+	_sb.corner_detail = 10
 
 	bg = ColorRect.new()
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -116,10 +116,12 @@ func _ready() -> void:
 	add_child(hud)
 
 	pause_btn = PainterC.new()
-	pause_btn.size = Vector2(76, 76)
+	pause_btn.size = Vector2(84, 84)
 	pause_btn.fn = func(ci):
-		ci.draw_circle(ci.size / 2.0, 34, Color(0, 0, 0, 0.45))
-		U.draw_glyph(ci, "pause", ci.size / 2.0, 16, U.INK)
+		var c: Vector2 = ci.size / 2.0
+		ci.draw_circle(c, 38, Color(U.PANEL, 0.82))
+		U.ring(ci, c, 38, Color(1, 1, 1, 0.12), 2.0)
+		U.draw_icon(ci, "pause", c, 32, U.INK)
 	pause_btn.on_tap = _open_pause
 	add_child(pause_btn)
 
@@ -141,10 +143,13 @@ func start(b: int) -> void:
 	bg_mat.set_shader_parameter("c_band", Color(bgc[2]))
 	bg_mat.set_shader_parameter("c_speck", Color(bgc[3]))
 	bg_mat.set_shader_parameter("size", Vector2(W, H))
-	pause_btn.position = Vector2(W - 92, 22)
+	bg_mat.set_shader_parameter("light_col", U.AC)
+	bg_mat.set_shader_parameter("light2_col", Color(B["accent"]))
+	sat = U.safe(self).x
+	pause_btn.position = Vector2(W - 100, 16 + sat)
 	_build_abilities()
-	for i in 40:
-		motes.append({"p": Vector2(randf() * W, randf() * H), "v": Vector2(randf_range(-6, 6), randf_range(-14, -4)), "s": randf_range(1.0, 3.0)})
+	for i in 46:
+		motes.append({"p": Vector2(randf() * W, randf() * H), "v": Vector2(randf_range(-6, 6), randf_range(-16, -4)), "s": randf_range(1.0, 3.2), "ph": randf() * TAU})
 	for i in 7:
 		_spawn()
 	Sfx.set_mood(b)
@@ -161,7 +166,7 @@ func _build_abilities() -> void:
 		var id: String = ids[i]
 		var btn := PainterC.new()
 		btn.size = Vector2(104, 104)
-		btn.position = Vector2(W / 2.0 - n * 60.0 + i * 120.0 + 8.0, H - 132)
+		btn.position = Vector2(W / 2.0 - n * 60.0 + i * 120.0 + 8.0, H - 132 - U.safe(self).y)
 		btn.fn = func(ci): _draw_ability(ci, id)
 		btn.on_tap = func(): _use_ability(id)
 		add_child(btn)
@@ -294,13 +299,13 @@ func make_rock(type: String, pos: Vector2, big: bool = false) -> Dictionary:
 		"born": 0.0, "hit": 0.0, "burn": 0.0, "bdps": 0.0, "armor": float(t.get("armor", 0.0)), "regen": float(t.get("regen", 0.0)),
 		"shape": t["shape"], "c": Color(t["c"]), "h": Color(t["h"]), "f": Color(t.get("f", "ffffff")), "hasf": t.has("f"),
 		"drop": t["drop"], "v": Vector2.ZERO, "boss": false, "power": "", "pts": _shape_pts(t["shape"]), "cracks": cracks, "fl": fl,
-		"explode": t.has("explode"), "split": int(t.get("split", 0)), "cell": t.has("cell"), "dead": false, "plate": false}
+		"explode": t.has("explode"), "split": int(t.get("split", 0)), "cell": t.has("cell"), "dead": false, "plate": false, "var": randi() % 3}
 
 
 func _free_spot(rad: float) -> Vector2:
 	var pos := Vector2(W / 2.0, H / 2.0)
 	for k in 14:
-		pos = Vector2(randf_range(40, W - 40), randf_range(250, H - 170))
+		pos = Vector2(randf_range(44, W - 44), randf_range(290 + sat, H - 180))
 		var ok := true
 		for o in rocks:
 			if o["p"].distance_to(pos) < o["r"] + rad + 16:
@@ -394,6 +399,7 @@ func _add_plates(n: int, frac: float) -> void:
 	for i in n:
 		var pl := make_rock("magnetite", boss["p"], false)
 		pl["plate"] = true
+		pl["t"] = "plate"
 		pl["hp"] = boss["max"] * frac
 		pl["max"] = pl["hp"]
 		pl["drop"] = {}
@@ -416,7 +422,21 @@ func _process(delta: float) -> void:
 		_step(delta)
 	scroll += delta * (8.0 + 30.0 * pulse)
 	bg_mat.set_shader_parameter("scroll", scroll)
-	bg_mat.set_shader_parameter("glow", pulse * 0.6 + (0.4 if not boss.is_empty() else 0.0))
+	bg_mat.set_shader_parameter("time", elapsed)
+	bg_mat.set_shader_parameter("glow", pulse * 0.4 + (0.3 if not boss.is_empty() else 0.0))
+	bg_mat.set_shader_parameter("light_pos", P)
+	bg_mat.set_shader_parameter("light_r", drill_rad() * 7.0 + 160.0)
+	bg_mat.set_shader_parameter("light_e", 0.0 if over else 0.85 + pulse * 0.35 + (0.4 if od > 0.0 else 0.0))
+	if not boss.is_empty():
+		bg_mat.set_shader_parameter("light2_pos", boss["p"])
+		bg_mat.set_shader_parameter("light2_col", boss["h"])
+		bg_mat.set_shader_parameter("light2_e", 0.7 + 0.25 * sin(elapsed * 3.0))
+	else:
+		bg_mat.set_shader_parameter("light2_e", 0.0)
+	if not over:
+		trail.push_front(P)
+		if trail.size() > 14:
+			trail.pop_back()
 	world.position = Vector2(randf_range(-shake, shake), randf_range(-shake, shake)) if Game.setting("shake") else Vector2.ZERO
 	shake = maxf(0.0, shake - delta * 40.0)
 	l_rock.queue_redraw()
@@ -872,15 +892,10 @@ func _open_pause() -> void:
 	if over or paused:
 		return
 	paused = true
-	overlay = _panel_overlay("Paused")
+	overlay = _panel_overlay("Paused", "Battery left %.1fs  ·  %s" % [bat, B["name"]])
 	var box: VBoxContainer = overlay.get_meta("box")
 	_add_btn(box, "Resume", _resume, true)
 	_add_btn(box, "End dig and keep loot", _end_early, false)
-	var hint := Label.new()
-	hint.text = "Battery left: %.1fs" % bat
-	hint.add_theme_color_override("font_color", U.MUT)
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(hint)
 
 
 func _resume() -> void:
@@ -894,92 +909,148 @@ func _end_early() -> void:
 	_end("Dig ended")
 
 
-func _panel_overlay(title: String) -> Control:
+func _panel_overlay(title: String, sub: String = "") -> Control:
 	var dim := ColorRect.new()
-	dim.color = Color(0.05, 0.03, 0.02, 0.72)
+	dim.color = Color.WHITE
+	var fm := ShaderMaterial.new()
+	fm.shader = FROST
+	dim.material = fm
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(dim)
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	dim.add_child(center)
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(minf(560, W - 48), 0)
-	panel.add_theme_stylebox_override("panel", U.box(U.PANEL, U.LINE, 28, 3, 28))
+	panel.custom_minimum_size = Vector2(minf(600, W - 48), 0)
+	var sb := U.glass(36, 34, 0.9, Color(1, 1, 1, 0.12))
+	sb.content_margin_top = 34
+	sb.content_margin_bottom = 30
+	panel.add_theme_stylebox_override("panel", sb)
 	center.add_child(panel)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 14)
+	box.add_theme_constant_override("separation", 16)
 	panel.add_child(box)
 	var t := Label.new()
-	t.text = title
-	t.add_theme_font_size_override("font_size", 46)
+	t.text = title.to_upper()
+	t.add_theme_font_override("font", f_disp)
+	t.add_theme_font_size_override("font_size", 40)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(t)
+	if sub != "":
+		var s := Label.new()
+		s.text = sub
+		s.add_theme_color_override("font_color", U.MUT)
+		s.add_theme_font_size_override("font_size", 24)
+		s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		box.add_child(s)
 	dim.set_meta("box", box)
+	dim.modulate.a = 0.0
+	panel.pivot_offset = Vector2(panel.custom_minimum_size.x / 2.0, 200)
+	panel.scale = Vector2(0.94, 0.94)
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(dim, "modulate:a", 1.0, 0.2)
+	tw.tween_property(panel, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	return dim
 
 
 func _add_btn(box: Container, text: String, cb: Callable, primary: bool) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size = Vector2(0, 92)
+	b.custom_minimum_size = Vector2(0, 96)
 	if primary:
 		b.theme_type_variation = "Primary"
+		b.add_theme_font_size_override("font_size", 32)
 	b.pressed.connect(func(): Sfx.play("ui"); cb.call())
 	box.add_child(b)
 	return b
 
 
+func _stat_chip(parent: Container, ic: String, text: String, col: Color) -> void:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", U.box(Color(1, 1, 1, 0.05), Color(1, 1, 1, 0.07), 20, 1, 14))
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 10)
+	p.add_child(h)
+	var tr := TextureRect.new()
+	tr.texture = U.icon(ic)
+	tr.custom_minimum_size = Vector2(28, 28)
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tr.modulate = col
+	h.add_child(tr)
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", 23)
+	h.add_child(l)
+	parent.add_child(p)
+
+
 func _show_results(r: Dictionary) -> void:
 	await get_tree().create_timer(0.6).timeout
-	var ov := _panel_overlay(r["reason"])
+	var ov := _panel_overlay(r["reason"], "%s  ·  %s" % [B["name"], U.fmt_time(r["time"])])
 	var box: VBoxContainer = ov.get_meta("box")
-	var sub := Label.new()
-	sub.text = "%s  ·  %s" % [B["name"], U.fmt_time(r["time"])]
-	sub.add_theme_color_override("font_color", U.MUT)
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(sub)
 	var grid := GridContainer.new()
 	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 24)
-	grid.add_theme_constant_override("v_separation", 8)
+	grid.add_theme_constant_override("h_separation", 16)
+	grid.add_theme_constant_override("v_separation", 12)
 	var any := false
 	for res in D.RES:
 		var k: String = res["id"]
 		if loot.has(k) and float(loot[k]) > 0.0:
 			any = true
-			var ic := PainterC.new()
-			ic.custom_minimum_size = Vector2(44, 44)
-			ic.fn = func(ci): U.draw_res(ci, k, ci.size / 2.0, 15, Game.res_col(k))
+			var p := PanelContainer.new()
+			p.add_theme_stylebox_override("panel", U.box(Color(Game.res_col(k), 0.08), Color(Game.res_col(k), 0.3), 22, 2, 12))
+			p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			var row := HBoxContainer.new()
+			row.add_theme_constant_override("separation", 8)
+			p.add_child(row)
+			var ic := TextureRect.new()
+			ic.texture = U.res_tex(k)
+			ic.custom_minimum_size = Vector2(54, 54)
+			ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			row.add_child(ic)
+			var v := VBoxContainer.new()
+			v.add_theme_constant_override("separation", -4)
 			var l := Label.new()
-			l.text = "+" + U.fmt(loot[k]) + " " + res["name"].to_lower()
-			l.add_theme_font_size_override("font_size", 30)
+			l.text = "+" + U.fmt(loot[k])
+			l.add_theme_font_override("font", f_bold)
+			l.add_theme_font_size_override("font_size", 32)
 			l.add_theme_color_override("font_color", Game.res_col(k))
-			row.add_child(l)
-			grid.add_child(row)
+			v.add_child(l)
+			var n := Label.new()
+			n.text = res["name"]
+			n.add_theme_font_size_override("font_size", 19)
+			n.add_theme_color_override("font_color", U.MUT)
+			v.add_child(n)
+			row.add_child(v)
+			grid.add_child(p)
 	if any:
-		var cc := CenterContainer.new()
-		cc.add_child(grid)
-		box.add_child(cc)
-	var lines := ["%d rocks broken" % r["rocks"], "Best combo %d" % r["combo"]]
+		box.add_child(grid)
+	var chips := HFlowContainer.new()
+	chips.add_theme_constant_override("h_separation", 10)
+	chips.add_theme_constant_override("v_separation", 10)
+	chips.alignment = FlowContainer.ALIGNMENT_CENTER
+	_stat_chip(chips, "pickaxe", "%d rocks" % r["rocks"], U.INK)
+	_stat_chip(chips, "zap", "Combo %d" % r["combo"], U.GOLD)
 	if r["bosses"] > 0:
-		lines.append("%d boss%s defeated" % [r["bosses"], "es" if r["bosses"] > 1 else ""])
+		_stat_chip(chips, "skull", "%d boss%s" % [r["bosses"], "es" if r["bosses"] > 1 else ""], U.BAD)
 	if r["cells"] > 0:
-		lines.append("%d cells used" % r["cells"])
-	var info := Label.new()
-	info.text = "\n".join(lines)
-	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	info.add_theme_color_override("font_color", U.INK)
-	box.add_child(info)
+		_stat_chip(chips, "battery-plus", "%d cells" % r["cells"], U.GOOD)
+	box.add_child(chips)
 	if r["new_layer"] != "":
 		var nl := Label.new()
 		nl.text = "New layer unlocked: " + r["new_layer"]
 		nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		nl.add_theme_color_override("font_color", U.GOLD)
-		nl.add_theme_font_size_override("font_size", 30)
+		nl.add_theme_font_override("font", f_bold)
+		nl.add_theme_font_size_override("font_size", 28)
+		nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		box.add_child(nl)
-	_add_btn(box, "Back to base", func(): finished.emit(r), true)
+	var back := _add_btn(box, "Back to base", func(): pass, true)
+	back.pressed.connect(func():
+		back.disabled = true
+		finished.emit(r))
 
 
 # ---------------- effects ----------------
@@ -992,6 +1063,7 @@ func _text(p: Vector2, t: String, c: Color, sz: int) -> void:
 
 func show_banner(t: String, s: String, c: Color) -> void:
 	banner = {"t": t, "s": s, "life": 3.0, "col": c}
+	banner_in = 0.0
 
 
 func _update_fx(dt: float) -> void:
@@ -1026,255 +1098,327 @@ func _update_fx(dt: float) -> void:
 	banner["life"] -= dt
 
 
+	banner_in += dt
+
+
 # ---------------- drawing ----------------
+
+const GLOW_TYPES := ["crystal", "ember", "magma", "frost", "heartstone", "spore", "relic", "geode", "vein", "sporeling", "glacite", "quartz"]
+
+
+func _half(o: Dictionary) -> float:
+	if o["boss"]:
+		return o["r"] * 1.32
+	if o["plate"]:
+		return 30.0
+	return o["r"] * 1.32
+
+
+func _tex_of(o: Dictionary) -> Texture2D:
+	if o["boss"]:
+		return U.boss_tex(o["kind"])
+	if o["plate"]:
+		return U.rock_tex("plate", 0)
+	return U.rock_tex(o["t"], int(o.get("var", 0)))
+
+
+func _draw_pos(o: Dictionary) -> Vector2:
+	if o["boss"]:
+		return o["p"] + Vector2(0, sin(elapsed * 1.6) * 5.0)
+	return o["p"]
+
+
+func _rbox(ci: CanvasItem, r: Rect2, col: Color, rad: float, border: Color = Color(0, 0, 0, 0), bw: int = 0) -> void:
+	_sb.bg_color = col
+	_sb.border_color = border
+	_sb.set_border_width_all(bw)
+	_sb.set_corner_radius_all(int(rad))
+	_sb.shadow_size = 0
+	ci.draw_style_box(_sb, r)
+
+
+func _bar(ci: CanvasItem, r: Rect2, frac: float, col: Color) -> void:
+	_rbox(ci, r, Color(0, 0, 0, 0.5), r.size.y / 2.0)
+	if frac > 0.0:
+		var w := maxf(r.size.y, r.size.x * clampf(frac, 0.0, 1.0))
+		_rbox(ci, Rect2(r.position, Vector2(w, r.size.y)), col, r.size.y / 2.0)
+		_rbox(ci, Rect2(r.position + Vector2(2, 1), Vector2(maxf(0.0, w - 4), r.size.y * 0.35)), Color(1, 1, 1, 0.25), r.size.y * 0.2)
+
 
 func _draw_rocks(ci: CanvasItem) -> void:
 	if S.is_empty():
 		return
+	# Soft contact shadows first, so no rock's shadow lands on another rock.
+	for o in rocks:
+		var k: float = ease(o["born"], 0.4)
+		var h := _half(o) * k
+		var p := _draw_pos(o)
+		ci.draw_texture_rect(glow_tex, Rect2(p + Vector2(-h * 0.95, -h * 0.15 + h * 0.35), Vector2(h * 1.9, h * 1.25)), false, Color(0, 0, 0, 0.6))
 	for o in rocks:
 		_draw_rock(ci, o)
-	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	var ct := U.rock_tex("chunk", 0)
 	for c in chips:
 		var a := clampf(c["life"] / c["max"] * 2.0, 0.0, 1.0)
+		var s: float = c["s"] * 1.5
 		ci.draw_set_transform(c["p"], c["rot"], Vector2.ONE)
-		var s: float = c["s"]
-		ci.draw_rect(Rect2(-s / 2.0, -s / 2.0, s, s), Color(c["c"], a))
+		ci.draw_texture_rect(ct, Rect2(-s, -s, s * 2.0, s * 2.0), false, Color(c["c"].lightened(0.15), a))
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	# The drill.
 	if not over:
-		var rr := drill_rad() * (1.0 + pulse * 0.05)
-		var col := U.AC if od <= 0.0 else Color("8ffff2")
-		ci.draw_circle(P, rr, Color(col, 0.07))
-		U.ring(ci, P, rr, Color(col, 0.9), 3.0)
-		U.ring(ci, P, rr - 10.0, Color(col, 0.25), 2.0)
-		for i in 12:
-			var a := ang + TAU * i / 12.0
-			var d := Vector2.from_angle(a)
-			var t := d.orthogonal()
-			ci.draw_colored_polygon(PackedVector2Array([P + d * (rr + 2) + t * 6, P + d * (rr + 2) - t * 6, P + d * (rr - 11)]), col)
-		ci.draw_circle(P, 5.0, col)
-		for dp in drone_pos():
-			ci.draw_circle(dp, 11.0, Color("1a0f0b"))
-			U.ring(ci, dp, 11.0, Color("c9a8ff"), 2.5)
-			ci.draw_circle(dp, 4.0, Color("c9a8ff"))
+		_draw_drill(ci)
 
 
 func _draw_rock(ci: CanvasItem, o: Dictionary) -> void:
 	var k: float = ease(o["born"], 0.4)
-	var sc: float = o["r"] * maxf(0.05, k)
-	var pos: Vector2 = o["p"]
-	var pts: PackedVector2Array = o["pts"]
-	var rot: float = o["rot"] if o["shape"] != "cell" and o["shape"] != "capsule" and o["shape"] != "mush" and o["shape"] != "shard" else 0.0
-	var lw := 2.4 / sc
-	# shadow
-	ci.draw_set_transform(pos + Vector2(4, 7), rot, Vector2(sc, sc))
-	ci.draw_colored_polygon(pts, Color(0, 0, 0, 0.35))
-	ci.draw_set_transform(pos, rot, Vector2(sc, sc))
-	var body: Color = o["c"]
+	var pos := _draw_pos(o)
+	var hk: float = clampf(o["hit"] / 0.12, 0.0, 1.0)
+	var sq := 1.0 + hk * 0.09
+	var h := _half(o) * k
+	var tex := _tex_of(o)
+	var mod := Color.WHITE
+	if o["power"] != "":
+		mod = Color(o["c"]).lerp(Color.WHITE, 0.3)
+	elif o["plate"]:
+		mod = Color(o["h"]).lerp(Color.WHITE, 0.55)
 	if o["burn"] > 0.0:
-		body = body.lerp(Color("ff6a2a"), 0.25 + 0.15 * sin(elapsed * 20.0))
-	ci.draw_colored_polygon(pts, body)
-	var hl := PackedVector2Array()
-	for p in pts:
-		hl.append(p * 0.62 + Vector2(-0.14, -0.2))
-	ci.draw_colored_polygon(hl, Color(o["h"], 0.5))
-	if o["hasf"]:
-		for f in o["fl"]:
-			ci.draw_circle(f, 0.13, o["f"])
-	match o["shape"]:
-		"shard":
-			ci.draw_line(Vector2(0, -1.3), Vector2(0, 0.95), Color(o["h"], 0.7), lw)
-		"cell":
-			ci.draw_rect(Rect2(-0.3, -1.25, 0.6, 0.3), o["c"])
-			U.draw_glyph(ci, "bolt", Vector2.ZERO, 0.75, Color("1d3310"))
-		"capsule":
-			if o["power"] != "":
-				ci.draw_circle(Vector2.ZERO, 0.42, Color(0, 0, 0, 0.35))
-		"mush":
-			for f in [Vector2(-0.45, -0.4), Vector2(0.2, -0.55), Vector2(0.5, -0.2)]:
-				ci.draw_circle(f, 0.12, Color(o["h"], 0.9))
-	var frac: float = o["hp"] / o["max"]
-	var cr: Array = o["cracks"]
-	if frac < 0.66 and cr.size() > 0:
-		ci.draw_polyline(PackedVector2Array(cr[0]), Color(0, 0, 0, 0.6), lw)
-	if frac < 0.33 and cr.size() > 1:
-		ci.draw_polyline(PackedVector2Array(cr[1]), Color(0, 0, 0, 0.6), lw)
-	if o["armor"] > 0.0:
-		var ap := pts.duplicate()
-		ap.append(pts[0])
-		ci.draw_polyline(ap, Color(1, 1, 1, 0.35), lw * 2.2)
-	if o["hit"] > 0.0:
-		ci.draw_colored_polygon(pts, Color(1, 1, 1, minf(0.6, o["hit"] * 5.0)))
-	var op := pts.duplicate()
-	op.append(pts[0])
-	ci.draw_polyline(op, Color(0.07, 0.04, 0.03, 0.9), lw)
-	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		mod *= Color(1.0, 0.78, 0.66)
+	var sz := Vector2(h * 2.0 * sq, h * 2.0 / sq)
+	if tex:
+		ci.draw_texture_rect(tex, Rect2(pos - sz / 2.0, sz), false, mod)
+	else:
+		ci.draw_circle(pos, h * 0.7, o["c"])
 	if o["boss"]:
 		_draw_boss(ci, o)
 	elif o["power"] != "":
-		U.draw_glyph(ci, _power_glyph(o["power"]), pos, o["r"] * 0.45, Color.WHITE)
-	if (o["big"] or o["boss"] or o["plate"]) and o["hp"] < o["max"]:
-		var w: float = maxf(44.0, o["r"] * 1.6)
-		var y: float = pos.y + o["r"] + 10
-		ci.draw_rect(Rect2(pos.x - w / 2, y, w, 7), Color(0, 0, 0, 0.6))
-		ci.draw_rect(Rect2(pos.x - w / 2, y, w * clampf(frac, 0, 1), 7), o["h"])
-
-
-func _power_glyph(p: String) -> String:
-	match p:
-		"overclock": return "spin"
-		"megabit": return "ring"
-		"goldrush": return "coin"
-		"warp": return "clock"
-		"shock": return "wave"
-		"swarm": return "drone"
-		"nova": return "star"
-	return "star"
+		var ic := {"overclock": "refresh-cw", "megabit": "circle-dot", "goldrush": "coins", "warp": "hourglass", "shock": "activity", "swarm": "orbit", "nova": "sparkles"}
+		U.draw_icon(ci, ic.get(o["power"], "sparkles"), pos, h * 0.72, Color(1, 1, 1, 0.95))
+	if (o["big"] or o["plate"]) and o["hp"] < o["max"]:
+		var w: float = maxf(48.0, o["r"] * 1.5)
+		_bar(ci, Rect2(pos.x - w / 2.0, pos.y + h * 0.8, w, 7), o["hp"] / o["max"], o["h"])
 
 
 func _draw_boss(ci: CanvasItem, o: Dictionary) -> void:
-	var pos: Vector2 = o["p"]
+	var pos := _draw_pos(o)
 	var r: float = o["r"] * ease(o["born"], 0.4)
-	var beat := 0.5 + 0.5 * sin(elapsed * 3.0)
-	# A glowing eye-core makes the guardians read as machines, not stones.
-	ci.draw_circle(pos, r * 0.42, Color(0, 0, 0, 0.55))
-	ci.draw_circle(pos, r * (0.26 + 0.04 * beat), o["h"])
-	ci.draw_circle(pos + Vector2(-r * 0.06, -r * 0.06), r * 0.09, Color.WHITE)
-	for i in 6:
-		var a: float = o["rot"] * 2.0 + TAU * i / 6.0
-		ci.draw_line(pos + Vector2.from_angle(a) * r * 0.5, pos + Vector2.from_angle(a) * r * 0.85, Color(o["h"], 0.6), 4.0, true)
 	if o["kind"] == "sentinel":
 		var a0: float = o["shield_a"]
-		ci.draw_arc(pos, r + 22.0, a0 - 1.2, a0 + 1.2, 28, Color("f2d9a0"), 10.0, true)
+		ci.draw_arc(pos, r + 26.0, a0 - 1.2, a0 + 1.2, 40, Color("f2d9a0"), 12.0, true)
+		ci.draw_arc(pos, r + 40.0, a0 - 1.0, a0 + 1.0, 40, Color("f2d9a0", 0.5), 3.0, true)
 	if o["heat"] >= 0.0:
 		var k: float = o["heat"] / 1.3
 		var rr: float = o["r"] + 170.0
-		ci.draw_arc(pos, rr, 0, TAU, 64, Color(1, 0.4, 0.2, 0.25 + 0.5 * k), 3.0 + 6.0 * k, true)
-		ci.draw_circle(pos, rr * k, Color(1, 0.4, 0.2, 0.08))
+		var dash := 36
+		for i in dash:
+			var a := TAU * i / dash + elapsed
+			ci.draw_arc(pos, rr, a, a + TAU / dash * 0.55, 4, Color(1, 0.4, 0.2, 0.35 + 0.55 * k), 3.0 + 5.0 * k, true)
+		ci.draw_circle(pos, rr * k, Color(1, 0.35, 0.15, 0.1))
+
+
+func _draw_drill(ci: CanvasItem) -> void:
+	var rr := drill_rad() * (1.0 + pulse * 0.06)
+	var col := U.AC if od <= 0.0 else Color("b8fff6")
+	ci.draw_circle(P, rr, Color(col, 0.05 + pulse * 0.04))
+	for i in 6:
+		var a0 := ang * 0.5 + TAU * i / 6.0
+		ci.draw_arc(P, rr, a0, a0 + TAU / 6.0 * 0.72, 18, Color(col, 0.9), 3.0, true)
+	for i in 36:
+		var a := -ang * 0.35 + TAU * i / 36.0
+		var d := Vector2.from_angle(a)
+		var long := i % 9 == 0
+		ci.draw_line(P + d * (rr - 7.0 - (5.0 if long else 0.0)), P + d * (rr - 4.0), Color(col, 0.6 if long else 0.25), 2.0, true)
+	var dt := U.art("res://art/ui/drill.png")
+	var hs := clampf(rr * 0.6, 24.0, 52.0)
+	ci.draw_set_transform(P, ang * 2.2, Vector2.ONE)
+	if dt:
+		ci.draw_texture_rect(dt, Rect2(-hs, -hs, hs * 2.0, hs * 2.0), false)
+	var drt := U.art("res://art/ui/drone.png")
+	for dp in drone_pos():
+		ci.draw_set_transform(dp, ang * 3.0, Vector2.ONE)
+		if drt:
+			ci.draw_texture_rect(drt, Rect2(-19, -19, 38, 38), false)
+	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 func _draw_glow(ci: CanvasItem) -> void:
 	if S.is_empty():
 		return
+	var acc := Color(B["accent"])
 	for m in motes:
-		ci.draw_texture_rect(glow_tex, Rect2(m["p"] - Vector2.ONE * m["s"] * 3, Vector2.ONE * m["s"] * 6), false, Color(B["bg"][3]).lightened(0.3) * Color(1, 1, 1, 0.25))
+		var tw := 0.5 + 0.5 * sin(elapsed * 2.0 + m["ph"])
+		var s: float = m["s"] * 3.0
+		ci.draw_texture_rect(glow_tex, Rect2(m["p"] - Vector2(s, s), Vector2(s, s) * 2.0), false, Color(acc, 0.12 + 0.18 * tw))
 	if not over:
-		var rr := drill_rad() * 2.4
-		ci.draw_texture_rect(glow_tex, Rect2(P - Vector2(rr, rr), Vector2(rr, rr) * 2), false, Color(0.15, 0.55, 0.5, 0.35 + pulse * 0.25))
+		for i in range(trail.size() - 1):
+			var a := 1.0 - float(i) / trail.size()
+			ci.draw_line(trail[i], trail[i + 1], Color(U.AC, 0.22 * a), drill_rad() * 0.5 * a + 2.0, true)
+		var rr := drill_rad() * 2.6
+		ci.draw_texture_rect(glow_tex, Rect2(P - Vector2(rr, rr), Vector2(rr, rr) * 2.0), false, Color(U.AC, 0.22 + pulse * 0.2 + (0.2 if od > 0.0 else 0.0)))
+		ci.draw_texture_rect(glow_tex, Rect2(P - Vector2(26, 26), Vector2(52, 52)), false, Color(0.7, 1, 0.97, 0.5))
+		for dp in drone_pos():
+			ci.draw_texture_rect(glow_tex, Rect2(dp - Vector2(22, 22), Vector2(44, 44)), false, Color(U.AC2, 0.45))
 	for o in rocks:
+		var pos := _draw_pos(o)
+		var h := _half(o) * float(o["born"])
 		var gc := Color(0, 0, 0, 0)
+		var gs := 1.5
 		if o["boss"]:
-			gc = Color(o["h"], 0.45)
+			gc = Color(o["h"], 0.35 + 0.12 * sin(elapsed * 3.0))
+			gs = 1.6
 		elif o["power"] != "" or o["cell"]:
-			gc = Color(o["c"], 0.6 + 0.3 * sin(elapsed * 6.0))
-		elif o["t"] in ["crystal", "ember", "magma", "frost", "heartstone", "spore", "relic", "geode"]:
-			gc = Color(o["h"], 0.22)
+			gc = Color(o["c"], 0.5 + 0.25 * sin(elapsed * 6.0))
+			gs = 1.8
+		elif o["t"] in GLOW_TYPES:
+			gc = Color(o["h"], 0.2)
 		if o["burn"] > 0.0:
-			gc = Color(1, 0.45, 0.15, 0.5)
+			gc = Color(1, 0.45, 0.15, 0.45)
 		if gc.a > 0.0:
-			var s: float = o["r"] * 2.6 * o["born"]
-			ci.draw_texture_rect(glow_tex, Rect2(o["p"] - Vector2(s, s), Vector2(s, s) * 2), false, gc)
+			var s := h * gs
+			ci.draw_texture_rect(glow_tex, Rect2(pos - Vector2(s, s), Vector2(s, s) * 2.0), false, gc)
+		if o["armor"] > 0.0:
+			U.ring(ci, pos, h * 0.82, Color(0.7, 0.9, 1.0, 0.18), 2.0)
+		var hk: float = clampf(o["hit"] / 0.12, 0.0, 1.0)
+		if hk > 0.0:
+			var tex := _tex_of(o)
+			var sq := 1.0 + hk * 0.09
+			var sz := Vector2(h * 2.0 * sq, h * 2.0 / sq)
+			if tex:
+				ci.draw_texture_rect(tex, Rect2(pos - sz / 2.0, sz), false, Color(1, 1, 1, hk * 0.45))
+		if o["boss"] and o["heat"] >= 0.0:
+			var k: float = o["heat"] / 1.3
+			var rr2: float = o["r"] + 170.0
+			ci.draw_texture_rect(glow_tex, Rect2(pos - Vector2(rr2, rr2), Vector2(rr2, rr2) * 2.0), false, Color(1, 0.35, 0.1, 0.12 + 0.2 * k))
 	for c in sparks:
 		var a: float = c["life"] / c["max"]
-		var s: float = c["s"] * a
-		ci.draw_texture_rect(glow_tex, Rect2(c["p"] - Vector2(s, s), Vector2(s, s) * 2), false, Color(c["c"], a))
+		var s: float = c["s"] * a * 1.3
+		ci.draw_texture_rect(glow_tex, Rect2(c["p"] - Vector2(s, s), Vector2(s, s) * 2.0), false, Color(c["c"], a))
 	for z in zaps:
 		var a: float = z["life"] / z["max"]
 		var pts := PackedVector2Array([z["a"]])
-		for i in range(1, 7):
-			var k := i / 7.0
-			pts.append(z["a"].lerp(z["b"], k) + Vector2(randf_range(-14, 14), randf_range(-14, 14)))
+		for i in range(1, 8):
+			var k := i / 8.0
+			pts.append(z["a"].lerp(z["b"], k) + Vector2(randf_range(-13, 13), randf_range(-13, 13)))
 		pts.append(z["b"])
-		ci.draw_polyline(pts, Color(z["c"], a), 3.0, true)
-		ci.draw_polyline(pts, Color(z["c"], a * 0.3), 9.0, true)
+		ci.draw_polyline(pts, Color(z["c"], a * 0.25), 12.0, true)
+		ci.draw_polyline(pts, Color(z["c"], a), 3.5, true)
+		ci.draw_polyline(pts, Color(1, 1, 1, a), 1.5, true)
+		ci.draw_texture_rect(glow_tex, Rect2(z["b"] - Vector2(28, 28), Vector2(56, 56)), false, Color(z["c"], a * 0.8))
 	for r in rings:
 		var k: float = 1.0 - r["life"] / r["max"]
 		var rad: float = lerpf(r["r"], r["to"], ease(k, 0.4))
-		ci.draw_arc(r["p"], rad, 0, TAU, 64, Color(r["c"], (1.0 - k) * 0.9), r["w"] * (1.0 - k * 0.5), true)
+		ci.draw_arc(r["p"], rad, 0, TAU, 72, Color(r["c"], (1.0 - k) * 0.9), r["w"] * (1.0 - k * 0.5), true)
+		ci.draw_arc(r["p"], rad * 0.96, 0, TAU, 72, Color(r["c"], (1.0 - k) * 0.25), r["w"] * 3.0 * (1.0 - k), true)
 
 
 func _draw_text(ci: CanvasItem) -> void:
 	if S.is_empty():
 		return
 	for t in texts:
-		var a := clampf(t["life"] / t["max"] * 2.0, 0.0, 1.0)
-		var sz: int = t["s"]
-		var w := font.get_string_size(t["t"], HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
-		ci.draw_string_outline(font, t["p"] - Vector2(w / 2.0, 0), t["t"], HORIZONTAL_ALIGNMENT_LEFT, -1, sz, 6, Color(0, 0, 0, a * 0.8))
-		ci.draw_string(font, t["p"] - Vector2(w / 2.0, 0), t["t"], HORIZONTAL_ALIGNMENT_LEFT, -1, sz, Color(t["c"], a))
+		var life: float = t["life"] / t["max"]
+		var a := clampf(life * 2.0, 0.0, 1.0)
+		var pop := 1.0 + maxf(0.0, (life - 0.8) * 2.0)
+		var sz := int(float(t["s"]) * pop)
+		var w := f_bold.get_string_size(t["t"], HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
+		var p: Vector2 = t["p"] - Vector2(w / 2.0, 0)
+		ci.draw_string_outline(f_bold, p, t["t"], HORIZONTAL_ALIGNMENT_LEFT, -1, sz, 7, Color(0.02, 0.03, 0.06, a * 0.85))
+		ci.draw_string(f_bold, p, t["t"], HORIZONTAL_ALIGNMENT_LEFT, -1, sz, Color(t["c"], a))
 
 
 func _draw_hud(ci: CanvasItem) -> void:
 	if S.is_empty():
 		return
-	var x := 22.0
-	var w := W - 140.0
-	# Battery bar
+	var top := 16.0 + sat
+	var x := 16.0
+	var cw := W - 32.0 - 96.0
+	# Battery card.
 	var frac := clampf(bat / maxf(bat_max, 0.01), 0.0, 1.0)
-	var bcol := U.AC if bat > 3.0 else U.BAD.lerp(Color.WHITE, 0.5 + 0.5 * sin(elapsed * 14.0))
-	ci.draw_rect(Rect2(x, 30, w, 22), Color(0, 0, 0, 0.55))
-	ci.draw_rect(Rect2(x + 3, 33, (w - 6) * frac, 16), bcol)
+	var low := bat <= 3.0
+	var bcol := U.AC if not low else U.BAD.lerp(Color.WHITE, 0.35 + 0.35 * sin(elapsed * 14.0))
+	_rbox(ci, Rect2(x, top, cw, 84), Color(U.PANEL, 0.78), 26, Color(1, 1, 1, 0.1), 2)
+	U.draw_icon(ci, "battery-charging", Vector2(x + 38, top + 34), 32, bcol)
+	var bt := "%.1f" % bat
+	ci.draw_string(f_disp, Vector2(x + 66, top + 48), bt, HORIZONTAL_ALIGNMENT_LEFT, -1, 32, U.INK)
+	var bw := f_disp.get_string_size(bt, HORIZONTAL_ALIGNMENT_LEFT, -1, 32).x
+	ci.draw_string(font, Vector2(x + 70 + bw, top + 47), "s", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, U.MUT)
 	var drain := 1.0 + elapsed * float(S["drain"])
-	var bt := "Battery %.1fs" % bat
-	ci.draw_string_outline(font, Vector2(x, 84), bt, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, 6, Color(0, 0, 0, 0.8))
-	ci.draw_string(font, Vector2(x, 84), bt, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, bcol)
-	var dt := "Time Warp" if active.has("warp") else ("Stasis" if elapsed < float(S["stasis"]) else "Drain x%.1f" % drain)
-	ci.draw_string_outline(font, Vector2(x, 84), dt, HORIZONTAL_ALIGNMENT_RIGHT, w, 22, 5, Color(0, 0, 0, 0.8))
-	ci.draw_string(font, Vector2(x, 84), dt, HORIZONTAL_ALIGNMENT_RIGHT, w, 22, U.MUT if drain < 2.0 else U.BAD)
-	# Depth / boss bar
+	var dlab := "TIME WARP" if active.has("warp") else ("STASIS" if elapsed < float(S["stasis"]) else "DRAIN x%.1f" % drain)
+	var dcol := U.GOOD if dlab != "DRAIN x%.1f" % drain else (U.MUT if drain < 2.0 else U.BAD)
+	ci.draw_string(f_bold, Vector2(x, top + 44), dlab, HORIZONTAL_ALIGNMENT_RIGHT, cw - 22, 19, dcol)
+	_bar(ci, Rect2(x + 22, top + 62, cw - 44, 9), frac, bcol)
+	# Depth or boss.
+	var y := top + 104.0
 	if boss.is_empty():
 		var pf := clampf(progress / goal, 0.0, 1.0)
-		ci.draw_rect(Rect2(x, 100, w, 10), Color(0, 0, 0, 0.5))
-		ci.draw_rect(Rect2(x, 100, w * pf, 10), Color(B["accent"]))
-		var lab := ("Abyss depth %d" % (abyss_depth + 1)) if biome == 8 else ("Depth %d · guardian approaching" % (loop + 1) if pf > 0.75 else "Depth %d" % (loop + 1))
-		ci.draw_string_outline(font, Vector2(x, 136), lab, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 5, Color(0, 0, 0, 0.7))
-		ci.draw_string(font, Vector2(x, 136), lab, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, U.INK)
+		var lab := ("ABYSS DEPTH %d" % (abyss_depth + 1)) if biome == 8 else ("DEPTH %d" % (loop + 1))
+		ci.draw_string(f_bold, Vector2(x + 6, y + 6), lab, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, U.INK)
+		if pf > 0.75:
+			var a := 0.55 + 0.45 * sin(elapsed * 6.0)
+			ci.draw_string(f_bold, Vector2(x, y + 6), "GUARDIAN NEAR", HORIZONTAL_ALIGNMENT_RIGHT, W - 2.0 * x - 6.0, 19, Color(U.BAD, a))
+		_bar(ci, Rect2(x + 6, y + 16, W - 2.0 * x - 12.0, 7), pf, Color(B["accent"]))
 	else:
 		var bf: float = clampf(boss["hp"] / boss["max"], 0.0, 1.0)
-		ci.draw_rect(Rect2(x, 98, w, 18), Color(0, 0, 0, 0.6))
-		ci.draw_rect(Rect2(x + 2, 100, (w - 4) * bf, 14), boss["h"])
-		ci.draw_string_outline(font, Vector2(x, 140), boss["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 24, 5, Color(0, 0, 0, 0.7))
-		ci.draw_string(font, Vector2(x, 140), boss["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 24, boss["h"])
-	# Loot row
+		ci.draw_string(f_bold, Vector2(x + 6, y + 6), str(boss["name"]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, boss["h"])
+		ci.draw_string(f_bold, Vector2(x, y + 6), "%d%%" % int(ceil(bf * 100.0)), HORIZONTAL_ALIGNMENT_RIGHT, W - 2.0 * x - 6.0, 19, U.INK)
+		_bar(ci, Rect2(x + 6, y + 16, W - 2.0 * x - 12.0, 12), bf, boss["h"])
+	# Loot pills.
 	var lx := x
+	y = top + 146.0
 	for res in D.RES:
 		var k: String = res["id"]
 		if loot.has(k):
-			var col := Game.res_col(k)
-			U.draw_res(ci, k, Vector2(lx + 10, 170), 10, col)
 			var t := U.fmt(loot[k])
-			ci.draw_string_outline(font, Vector2(lx + 26, 178), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 5, Color(0, 0, 0, 0.7))
-			ci.draw_string(font, Vector2(lx + 26, 178), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, col)
-			lx += 40.0 + font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
-	# Active power-ups
+			var tw := f_bold.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
+			var pw := tw + 58.0
+			if lx + pw > W - 140.0:
+				break
+			_rbox(ci, Rect2(lx, y, pw, 42), Color(U.PANEL, 0.7), 21, Color(1, 1, 1, 0.07), 1)
+			U.draw_res(ci, k, Vector2(lx + 23, y + 21), 13)
+			ci.draw_string(f_bold, Vector2(lx + 42, y + 29), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Game.res_col(k))
+			lx += pw + 8.0
+	# Active power-ups.
 	var px := x
+	y = top + 198.0
 	for k in active.keys():
 		var pd: Dictionary = D.POWERS[k]
-		var t := "%s %.0fs" % [pd["name"], active[k]]
-		var tw := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 24
-		ci.draw_rect(Rect2(px, 196, tw, 32), Color(pd["c"]).darkened(0.6))
-		ci.draw_string(font, Vector2(px + 12, 219), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(pd["c"]))
-		px += tw + 8
+		var pc := Color(pd["c"])
+		var t: String = pd["name"]
+		var tw := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 64.0
+		_rbox(ci, Rect2(px, y, tw, 40), Color(pc, 0.16), 20, Color(pc, 0.5), 2)
+		var dur := float(pd["dur"]) * float(S["pdur"])
+		var c := Vector2(px + 21, y + 20)
+		ci.draw_arc(c, 11, -PI / 2.0, -PI / 2.0 + TAU * clampf(active[k] / maxf(dur, 0.01), 0.0, 1.0), 24, pc, 4.0, true)
+		ci.draw_string(font, Vector2(px + 42, y + 27), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, U.INK)
+		px += tw + 8.0
 	if od > 0.0:
 		var t := "Overdrive %.0fs" % od
-		ci.draw_string(font, Vector2(px + 4, 219), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, U.AC)
-	# Combo
+		var tw := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 30.0
+		_rbox(ci, Rect2(px, y, tw, 40), Color(U.AC, 0.16), 20, Color(U.AC, 0.5), 2)
+		ci.draw_string(font, Vector2(px + 15, y + 27), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, U.INK)
+	# Combo.
 	if combo >= 5:
-		var ct := "%d combo" % combo
-		var cs := 30 + mini(combo, 100) / 6
-		var cw := font.get_string_size(ct, HORIZONTAL_ALIGNMENT_LEFT, -1, cs).x
-		var a := clampf(combo_t / 1.6 * 2.0, 0.2, 1.0)
-		ci.draw_string_outline(font, Vector2(W - cw - 24, 178), ct, HORIZONTAL_ALIGNMENT_LEFT, -1, cs, 6, Color(0, 0, 0, a * 0.8))
-		ci.draw_string(font, Vector2(W - cw - 24, 178), ct, HORIZONTAL_ALIGNMENT_LEFT, -1, cs, Color(U.GOLD, a))
-	# Banner
+		var a := clampf(combo_t / 1.6 * 2.0, 0.25, 1.0)
+		var cs := 40 + mini(combo, 120) / 6
+		var ct := "x%d" % combo
+		var cwid := f_disp.get_string_size(ct, HORIZONTAL_ALIGNMENT_LEFT, -1, cs).x
+		var cx := W - 24.0 - cwid
+		ci.draw_string_outline(f_disp, Vector2(cx, top + 150 + cs * 0.75), ct, HORIZONTAL_ALIGNMENT_LEFT, -1, cs, 8, Color(0.02, 0.03, 0.06, a * 0.7))
+		ci.draw_string(f_disp, Vector2(cx, top + 150 + cs * 0.75), ct, HORIZONTAL_ALIGNMENT_LEFT, -1, cs, Color(U.GOLD, a))
+		ci.draw_string(f_bold, Vector2(W - 24.0 - 80.0, top + 150 + cs * 0.75 + 24), "COMBO", HORIZONTAL_ALIGNMENT_RIGHT, 80, 17, Color(U.MUT, a))
+	# Banner.
 	if banner["life"] > 0.0:
-		var a := clampf(banner["life"], 0.0, 1.0)
-		var y := H * 0.3
-		var tw := font.get_string_size(banner["t"], HORIZONTAL_ALIGNMENT_LEFT, -1, 50).x
-		ci.draw_rect(Rect2(0, y - 60, W, 110), Color(0, 0, 0, 0.45 * a))
-		ci.draw_string_outline(font, Vector2((W - tw) / 2.0, y), banner["t"], HORIZONTAL_ALIGNMENT_LEFT, -1, 50, 8, Color(0, 0, 0, a))
-		ci.draw_string(font, Vector2((W - tw) / 2.0, y), banner["t"], HORIZONTAL_ALIGNMENT_LEFT, -1, 50, Color(banner["col"], a))
-		ci.draw_string(font, Vector2(0, y + 38), banner["s"], HORIZONTAL_ALIGNMENT_CENTER, W, 24, Color(U.INK, a))
+		var a := clampf(minf(banner["life"], banner_in * 4.0), 0.0, 1.0)
+		var by := H * 0.56 + (1.0 - a) * 16.0
+		var bc: Color = banner["col"]
+		var tt: String = str(banner["t"]).to_upper()
+		var fs := 36
+		var tw := f_disp.get_string_size(tt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		while tw > W - 90.0 and fs > 20:
+			fs -= 2
+			tw = f_disp.get_string_size(tt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var bwid := maxf(tw, font.get_string_size(banner["s"], HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x) + 70.0
+		bwid = minf(bwid, W - 32.0)
+		_rbox(ci, Rect2((W - bwid) / 2.0, by - 56, bwid, 112), Color(U.PANEL, 0.82 * a), 30, Color(bc, 0.45 * a), 2)
+		_rbox(ci, Rect2(W / 2.0 - 30, by - 56, 60, 4), Color(bc, a), 2)
+		ci.draw_string(f_disp, Vector2((W - tw) / 2.0, by + 2), tt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(bc, a))
+		ci.draw_string(font, Vector2((W - bwid) / 2.0, by + 36), banner["s"], HORIZONTAL_ALIGNMENT_CENTER, bwid, 22, Color(U.INK, a * 0.85))
 
 
 func _draw_ability(ci: Control, id: String) -> void:
@@ -1282,11 +1426,16 @@ func _draw_ability(ci: Control, id: String) -> void:
 	var col := Color(D.ABILITIES[id]["c"])
 	var cd: float = cds.get(id, 0.0)
 	var mx := float(D.ABILITIES[id]["cd"])
-	ci.draw_circle(c, 50, Color(0, 0, 0, 0.55))
+	var ic: String = {"seismic": "bomb", "overdrive": "gauge", "ion": "zap"}[id]
+	ci.draw_texture_rect(glow_tex, Rect2(c - Vector2(70, 70), Vector2(140, 140)), false, Color(0, 0, 0, 0.5))
+	ci.draw_circle(c, 48, Color(U.PANEL, 0.85))
 	if cd > 0.0:
-		ci.draw_arc(c, 46, -PI / 2.0, -PI / 2.0 + TAU * (1.0 - cd / mx), 48, Color(col, 0.6), 6.0, true)
-		U.draw_glyph(ci, {"seismic": "bomb", "overdrive": "spin", "ion": "bolt"}[id], c, 26, Color(col, 0.4))
-		ci.draw_string(font, c + Vector2(-40, 12), "%d" % ceili(cd), HORIZONTAL_ALIGNMENT_CENTER, 80, 30, U.INK)
+		U.ring(ci, c, 44, Color(1, 1, 1, 0.08), 6.0)
+		ci.draw_arc(c, 44, -PI / 2.0, -PI / 2.0 + TAU * (1.0 - cd / mx), 48, Color(col, 0.75), 6.0, true)
+		U.draw_icon(ci, ic, c + Vector2(0, -8), 30, Color(col, 0.35))
+		U.text_c(ci, f_bold, "%d" % ceili(cd), c + Vector2(0, 22), 22, U.INK)
 	else:
-		U.ring(ci, c, 46, col, 5.0)
-		U.draw_glyph(ci, {"seismic": "bomb", "overdrive": "spin", "ion": "bolt"}[id], c, 26, col)
+		var pul := 0.5 + 0.5 * sin(elapsed * 4.0)
+		ci.draw_circle(c, 48, Color(col, 0.1 + 0.08 * pul))
+		U.ring(ci, c, 46, col, 3.5)
+		U.draw_icon(ci, ic, c, 44, col)

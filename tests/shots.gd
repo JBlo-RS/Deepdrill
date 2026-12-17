@@ -77,7 +77,7 @@ func _ready() -> void:
 			await get_tree().process_frame
 		await snap("07_dig_%d" % b)
 	d_end()
-	await wait(60)
+	await get_tree().create_timer(1.6).timeout
 	await snap("08_results")
 	get_tree().quit()
 

@@ -24,6 +24,7 @@ func _ready() -> void:
 	get_tree().set_auto_accept_quit(false)
 	get_tree().set_quit_on_go_back(false)
 	theme = _make_theme()
+	_add_glow()
 	layer = CanvasLayer.new()
 	layer.layer = 10
 	add_child(layer)
@@ -48,46 +49,69 @@ func _fit() -> void:
 
 
 func _make_theme() -> Theme:
-	var body := SystemFont.new()
-	body.font_names = PackedStringArray(["Rubik", "Roboto", "Segoe UI", "Noto Sans", "Helvetica", "sans-serif"])
-	body.font_weight = 600
-	body.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
+	var body := U.font("body")
 	ThemeDB.fallback_font = body
 	ThemeDB.fallback_font_size = 26
 	var t := Theme.new()
 	t.default_font = body
 	t.default_font_size = 26
 	t.set_color("font_color", "Label", U.INK)
+	t.set_constant("line_spacing", "Label", 2)
 	var mk := func(bg: Color, border: Color) -> StyleBoxFlat:
-		return U.box(bg, border, 20, 2, 16)
-	t.set_stylebox("normal", "Button", mk.call(U.PANEL2, U.LINE))
-	t.set_stylebox("hover", "Button", mk.call(U.PANEL2.lightened(0.08), Color("8a5a3c")))
-	t.set_stylebox("pressed", "Button", mk.call(U.PANEL.darkened(0.2), U.AC))
-	t.set_stylebox("disabled", "Button", mk.call(Color(0.12, 0.08, 0.06, 0.8), Color(U.LINE, 0.5)))
+		var sb := U.box(bg, border, 24, 2, 18)
+		return sb
+	t.set_stylebox("normal", "Button", mk.call(Color(1, 1, 1, 0.06), Color(1, 1, 1, 0.1)))
+	t.set_stylebox("hover", "Button", mk.call(Color(1, 1, 1, 0.1), Color(1, 1, 1, 0.18)))
+	t.set_stylebox("pressed", "Button", mk.call(Color(U.AC, 0.12), Color(U.AC, 0.6)))
+	t.set_stylebox("disabled", "Button", mk.call(Color(1, 1, 1, 0.025), Color(1, 1, 1, 0.05)))
 	t.set_stylebox("focus", "Button", StyleBoxEmpty.new())
+	t.set_font("font", "Button", U.font("semi"))
 	t.set_color("font_color", "Button", U.INK)
-	t.set_color("font_hover_color", "Button", U.INK)
+	t.set_color("font_hover_color", "Button", Color.WHITE)
 	t.set_color("font_pressed_color", "Button", U.AC)
-	t.set_color("font_disabled_color", "Button", Color(U.MUT, 0.45))
+	t.set_color("font_disabled_color", "Button", Color(U.MUT, 0.4))
 	t.set_font_size("font_size", "Button", 28)
 	t.add_type("Primary")
 	t.set_type_variation("Primary", "Button")
-	t.set_stylebox("normal", "Primary", mk.call(U.AC, U.AC.lightened(0.2)))
-	t.set_stylebox("hover", "Primary", mk.call(U.AC.lightened(0.1), U.AC.lightened(0.3)))
-	t.set_stylebox("pressed", "Primary", mk.call(U.AC.darkened(0.2), U.AC))
-	t.set_stylebox("disabled", "Primary", mk.call(Color("24423e"), Color("24423e")))
-	t.set_color("font_color", "Primary", Color("0c2a26"))
-	t.set_color("font_hover_color", "Primary", Color("0c2a26"))
-	t.set_color("font_pressed_color", "Primary", Color("0c2a26"))
-	t.set_color("font_disabled_color", "Primary", Color(0.6, 0.8, 0.77, 0.5))
+	var dark := Color("03131a")
+	t.set_stylebox("normal", "Primary", U.grad_box(Color("3ff5e0"), Color("38b6ff"), 38, 18))
+	t.set_stylebox("hover", "Primary", U.grad_box(Color("6ffbeb"), Color("62c8ff"), 38, 18))
+	t.set_stylebox("pressed", "Primary", U.grad_box(Color("2cc9b8"), Color("2a8fd0"), 38, 18))
+	t.set_stylebox("disabled", "Primary", U.grad_box(Color("16262e"), Color("172433"), 38, 18))
+	t.set_color("font_color", "Primary", dark)
+	t.set_color("font_hover_color", "Primary", dark)
+	t.set_color("font_pressed_color", "Primary", dark)
+	t.set_color("font_disabled_color", "Primary", Color(U.MUT, 0.45))
+	t.set_font("font", "Primary", U.font("bold"))
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(1, 1, 1, 0.15)
+	sb.bg_color = Color(1, 1, 1, 0.14)
 	sb.set_corner_radius_all(4)
+	sb.content_margin_left = 3
+	sb.content_margin_right = 3
 	t.set_stylebox("grabber", "VScrollBar", sb)
 	t.set_stylebox("grabber_highlight", "VScrollBar", sb)
 	t.set_stylebox("grabber_pressed", "VScrollBar", sb)
 	t.set_stylebox("scroll", "VScrollBar", StyleBoxEmpty.new())
 	return t
+
+
+func _add_glow() -> void:
+	var env := Environment.new()
+	env.background_mode = Environment.BG_CANVAS
+	env.glow_enabled = true
+	env.glow_intensity = 0.7
+	env.glow_strength = 1.05
+	env.glow_bloom = 0.04
+	env.glow_hdr_threshold = 0.8
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
+	env.set_glow_level(0, 0.0)
+	env.set_glow_level(1, 1.0)
+	env.set_glow_level(2, 1.0)
+	env.set_glow_level(3, 0.6)
+	env.set_glow_level(4, 0.3)
+	var we := WorldEnvironment.new()
+	we.environment = env
+	add_child(we)
 
 
 func _swap(c: Control) -> void:
@@ -157,19 +181,43 @@ func _next_story() -> void:
 
 func toast(text: String, col: Color = U.INK) -> void:
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", U.box(Color(0.08, 0.05, 0.03, 0.92), col, 18, 2, 18))
+	var sb := U.glass(30, 22, 0.94, Color(col, 0.45))
+	sb.content_margin_top = 14
+	sb.content_margin_bottom = 14
+	p.add_theme_stylebox_override("panel", sb)
 	p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 12)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(h)
+	var ic := TextureRect.new()
+	ic.texture = U.icon("star" if col == U.GOLD else "sparkle")
+	ic.custom_minimum_size = Vector2(30, 30)
+	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ic.modulate = col
+	h.add_child(ic)
 	var l := Label.new()
 	l.text = text
-	l.add_theme_color_override("font_color", col)
-	l.add_theme_font_size_override("font_size", 26)
-	p.add_child(l)
+	l.add_theme_color_override("font_color", U.INK)
+	l.add_theme_font_override("font", U.font("semi"))
+	l.add_theme_font_size_override("font_size", 25)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var tw0 := U.font("semi").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 25).x + 4.0
+	l.custom_minimum_size = Vector2(minf(tw0, get_viewport_rect().size.x - 140.0), 0)
+	h.add_child(l)
 	toast_box.add_child(p)
+	p.pivot_offset = Vector2(200, 30)
+	p.modulate.a = 0.0
+	p.scale = Vector2(0.92, 0.92)
 	var tw := create_tween()
-	tw.tween_interval(2.4)
-	tw.tween_property(p, "modulate:a", 0.0, 0.5)
-	tw.tween_callback(p.queue_free)
+	tw.set_parallel(true)
+	tw.tween_property(p, "modulate:a", 1.0, 0.18)
+	tw.tween_property(p, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.chain().tween_interval(2.4)
+	tw.chain().tween_property(p, "modulate:a", 0.0, 0.4)
+	tw.chain().tween_callback(p.queue_free)
 
 
 func _offline_popup() -> void:
@@ -185,7 +233,14 @@ func _offline_popup() -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		if dig != null and is_instance_valid(dig) and screen == dig:
+			dig._open_pause()
+	elif what == NOTIFICATION_APPLICATION_RESUMED:
+		Game.on_resume()
+		if hub != null and is_instance_valid(hub) and screen == hub and not Game.offline_report.is_empty():
+			_offline_popup()
+	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		_back()
 	elif what == NOTIFICATION_WM_CLOSE_REQUEST:
 		Game.save_game()
@@ -196,7 +251,10 @@ func _back() -> void:
 	if dialogue != null and is_instance_valid(dialogue):
 		dialogue.advance()
 	elif dig != null and is_instance_valid(dig) and screen == dig:
-		dig._open_pause()
+		if dig.paused and not dig.over:
+			dig._resume()
+		else:
+			dig._open_pause()
 	elif hub != null and is_instance_valid(hub) and hub.page != "tree":
 		hub.show_page("tree")
 	else:
