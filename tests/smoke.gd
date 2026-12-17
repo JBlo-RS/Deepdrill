@@ -53,9 +53,27 @@ func _test_hub() -> void:
 	var h := Hub.new()
 	add_child(h)
 	await get_tree().process_frame
-	for p in ["forge", "journal", "settings", "tree"]:
+	var first: bool = int(Game.s["biomes"]) < 2
+	if first:
+		check(not h.nav.has("forge"), "forge tab hidden on a new game")
+		check(not h.nav.has("reactor"), "reactor tab hidden on a new game")
+		h.show_page("forge")
+		check(h.page != "forge", "locked forge page can't be opened")
+	for p in ["journal", "settings", "tree"]:
 		h.show_page(p)
 		await get_tree().process_frame
+	var keep_b: int = Game.s["biomes"]
+	Game.s["biomes"] = maxi(keep_b, 2)
+	h.queue_free()
+	h = Hub.new()
+	add_child(h)
+	await get_tree().process_frame
+	check(h.nav.has("forge"), "forge tab shows once Rustveins is reached")
+	h.show_page("forge")
+	await get_tree().process_frame
+	check(h.page == "forge", "forge page opens once unlocked")
+	h.show_page("tree")
+	Game.s["biomes"] = keep_b
 	Game.add_res("ore", 1e6)
 	check(Game.buy_node("core"), "buy first node")
 	h.tree.sel = "rad"

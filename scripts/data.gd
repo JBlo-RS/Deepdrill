@@ -270,7 +270,8 @@ const STORY := {
 		["ADA", "That wasn't a rock. I'm looking at the fragment you sent up. Machined edges. Somebody built that thing."],
 		["ADA", "Below you is Rustveins. Iron, and lots of it. Iron means real tools: arcs, charges, drones."],
 		["BIT", "Who builds a guardian at the bottom of a hole?"],
-		["ADA", "Someone who didn't want visitors. Keep digging. You can pick which layer to dig before you drop."]]},
+		["ADA", "Someone who didn't want visitors. Keep digging. You can pick which layer to dig before you drop."],
+		["ADA", "One more thing. With iron coming in, I've opened the Forge. Craft modules there and fit them to the rig."]]},
 	"b2": {"t": "The Singing Stone", "lines": [
 		["ADA", "Readings are going strange. Is that light down there? There shouldn't be light down there."],
 		["BIT", "Crystal formations. They hum at forty hertz. That matches old recordings of the core."],

@@ -180,6 +180,11 @@ func unlocked(biome: int) -> bool:
 	return biome < int(s["biomes"])
 
 
+## The Forge appears once Rustveins (layer 2) is reached: that's when the first module unlocks.
+func forge_open() -> bool:
+	return int(s["biomes"]) >= 2 or int(s["stats"]["reforges"]) > 0
+
+
 func reactor_open() -> bool:
 	return int(s["biomes"]) >= 5 or int(s["stats"]["reforges"]) > 0
 

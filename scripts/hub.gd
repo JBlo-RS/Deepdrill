@@ -245,9 +245,10 @@ func _refresh_resbar() -> void:
 # ---------------- pages ----------------
 
 func show_page(p: String) -> void:
-	if p == "reactor" and not Game.reactor_open():
-		Game.toast.emit("The Reactor opens after you defeat the Cinder Maw.", U.MUT)
+	if (p == "reactor" and not Game.reactor_open()) or (p == "forge" and not Game.forge_open()):
 		return
+	if p != "tree":
+		Game.mark_seen("tab_" + p)
 	page = p
 	pages["tree"].visible = p == "tree"
 	for k in scrolls.keys():
@@ -631,13 +632,18 @@ func _build_descend() -> Control:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 6)
 	v.add_child(h)
-	h.add_child(_round_btn("chevron-left", func(): _pick_biome(-1)))
+	var multi := int(Game.s["biomes"]) > 1
+	var lb := _round_btn("chevron-left", func(): _pick_biome(-1))
+	lb.visible = multi
+	h.add_child(lb)
 	biome_card = PainterC.new()
 	biome_card.custom_minimum_size = Vector2(0, 116)
 	biome_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	biome_card.fn = _draw_biome_card
 	h.add_child(biome_card)
-	h.add_child(_round_btn("chevron-right", func(): _pick_biome(1)))
+	var rb := _round_btn("chevron-right", func(): _pick_biome(1))
+	rb.visible = multi
+	h.add_child(rb)
 	var go := _btn("DESCEND", func(): descend.emit(int(Game.s["sel"])), true)
 	go.custom_minimum_size = Vector2(0, 104)
 	go.add_theme_font_override("font", U.font("display"))
@@ -684,7 +690,7 @@ func _draw_biome_card(ci: Control) -> void:
 	# Page dots: which layers are open.
 	var n := int(Game.s["biomes"])
 	var dx := 114.0
-	for i in mini(n, 9):
+	for i in (mini(n, 9) if n > 1 else 0):
 		ci.draw_circle(Vector2(dx + i * 16.0, 104), 4.0 if i == b else 3.0, acc if i == b else Color(1, 1, 1, 0.22))
 
 
@@ -700,6 +706,8 @@ func _build_nav() -> Control:
 	var items := [["tree", "Upgrades", "network"], ["forge", "Forge", "anvil"], ["reactor", "Reactor", "atom"], ["journal", "Journal", "book-open"], ["settings", "Settings", "settings"]]
 	for it in items:
 		var id: String = it[0]
+		if (id == "forge" and not Game.forge_open()) or (id == "reactor" and not Game.reactor_open()):
+			continue
 		var lab: String = it[1]
 		var g: String = it[2]
 		var c := PainterC.new()
@@ -707,14 +715,16 @@ func _build_nav() -> Control:
 		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		c.fn = func(ci):
 			var on := page == id
-			var locked := id == "reactor" and not Game.reactor_open()
+			var locked := false
 			if on:
 				ci.draw_style_box(U.box(Color(U.AC, 0.13), Color(U.AC, 0.35), 26, 2, 0), Rect2(Vector2(2, 2), ci.size - Vector2(4, 4)))
 			var col := U.AC if on else (U.DIM if locked else U.MUT)
 			U.draw_icon(ci, "lock" if locked else g, Vector2(ci.size.x / 2.0, 32), 32, col)
 			U.text_c(ci, U.font("semi"), lab, Vector2(ci.size.x / 2.0, 66), 18, col)
-			if id == "reactor" and Game.reactor_open() and Game.echo_gain() >= 1.0:
+			if id == "reactor" and Game.echo_gain() >= 1.0:
 				ci.draw_circle(Vector2(ci.size.x / 2.0 + 20, 14), 6, Game.res_col("echo"))
+			elif (id == "forge" or id == "reactor") and not Game.seen("tab_" + id):
+				ci.draw_circle(Vector2(ci.size.x / 2.0 + 20, 14), 6, U.AC)
 		c.on_tap = func():
 			Sfx.play("ui")
 			show_page(id)
