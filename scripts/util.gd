@@ -228,6 +228,8 @@ static func text_c(ci: CanvasItem, f: Font, t: String, center: Vector2, sz: int,
 # ---------------- numbers ----------------
 
 static func fmt(n: float) -> String:
+	if is_nan(n) or is_inf(n):
+		return "∞"
 	if n < 0.0:
 		return "-" + fmt(-n)
 	if n < 10.0 and absf(n - roundf(n)) > 0.05:

@@ -123,11 +123,20 @@ func _on_level(l: int) -> void:
 	Game.toast.emit("Rig level %d  ·  +%d%% damage, +%d%% resources" % [l, int(D.LVL_DMG), int(D.LVL_RES)], U.GOLD)
 
 
+## Many changes in one frame (a Max button buys hundreds of levels) must only
+## rebuild the page once, or the phone stalls and the app gets killed.
+var refresh_queued := false
+
+
 func _on_changed() -> void:
+	if refresh_queued:
+		return
+	refresh_queued = true
 	call_deferred("_refresh_all")
 
 
 func _refresh_all() -> void:
+	refresh_queued = false
 	_refresh_resbar()
 	_refresh_info()
 	if page != "tree":
@@ -288,8 +297,40 @@ func _rebuild(p: String) -> void:
 		"settings": _build_settings(vb)
 	vb.add_child(_label(" ", 20))
 	_let_scroll(vb)
+	_fit_width(vb, stack.size.x)
 	await get_tree().process_frame
 	sc.scroll_vertical = keep
+
+
+## Safety net: while the page is wider than the screen, find the single-line
+## text that forces it and let it wrap (or shrink it if it can't wrap).
+func _fit_width(vb: Control, width: float) -> void:
+	if width <= 0.0:
+		return
+	for i in 40:
+		if vb.get_combined_minimum_size().x <= width:
+			return
+		var n: Control = vb
+		while true:
+			var best: Control = null
+			for k in n.get_children():
+				if k is Control and k.visible and (best == null or k.get_combined_minimum_size().x > best.get_combined_minimum_size().x):
+					best = k
+			if best == null:
+				break
+			n = best
+		if n is Label and n.autowrap_mode == TextServer.AUTOWRAP_OFF:
+			n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			n.custom_minimum_size.x = minf(n.custom_minimum_size.x, 120.0)
+		elif n is Label:
+			var fs := n.get_theme_font_size("font_size")
+			n.add_theme_font_size_override("font_size", maxi(14, fs - 2))
+		elif n is Button:
+			n.custom_minimum_size.x = maxf(80.0, n.custom_minimum_size.x - 20.0)
+			n.clip_text = true
+		else:
+			return
 
 
 ## Cards and buttons swallow touches by default, which stops the page from
@@ -299,6 +340,13 @@ func _let_scroll(n: Node) -> void:
 		if c is Control and not (c is ScrollContainer or c is Range):
 			if c.mouse_filter == Control.MOUSE_FILTER_STOP:
 				c.mouse_filter = Control.MOUSE_FILTER_PASS
+		# Text in a column wraps instead of pushing the card off the screen
+		# when numbers get long. The column then takes the spare width.
+		if c is Label and c.get_parent() is VBoxContainer and c.autowrap_mode == TextServer.AUTOWRAP_OFF:
+			c.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			var col: Control = c.get_parent()
+			if col.get_parent() is HBoxContainer:
+				col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_let_scroll(c)
 
 
